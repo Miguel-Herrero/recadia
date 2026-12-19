@@ -52,6 +52,8 @@ nav:
           - 0007 Docs as single source: adr/0007-docs-single-source.md
           - 0008 Hand-built bootstrap: adr/0008-hand-built-bootstrap.md
           - 0009 Agent access through tools: adr/0009-agent-access-through-tools.md
+          - 0010 Local object storage: adr/0010-local-object-storage.md
+          - 0011 Service template and migration lint: adr/0011-service-template-and-migration-lint.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Local platform: operations/local-platform.md

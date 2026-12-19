@@ -49,6 +49,8 @@ source of truth (ADR 0007): follow it, and do not restate it here.
 - `make check`: lint (pinned golangci-lint + `httptimeout`), architecture (go-arch-lint) and tests,
   for every module in `go.work`. Run it before every push.
 - `make evidence AC=<id>`: run `scripts/evidence/<id>.sh`; output in `.evidence/<id>.txt`.
+- `make new-service NAME=<name>`: a new service from the template. Never start one from scratch.
+- `make migrate-lint`: lint migrations on a throwaway MySQL (needs Docker).
 - `make up` / `make down` / `make reset`: the lite profile (docs/operations/local-platform.md).
 - `make help`: everything else.
 - A new Go module must be added to `go.work`. A new service gets `.go-arch-lint.yml` from

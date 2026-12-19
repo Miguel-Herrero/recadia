@@ -6,6 +6,9 @@ alike.
 
 ## Service shape: hexagonal (ports and adapters), without ceremony
 
+Every service starts from the [service template](https://github.com/Miguel-Herrero/recadia/tree/main/platform/template/service)
+(`make new-service NAME=<name>`), which already follows the rules on this page.
+
 ```
 services/<name>/
   cmd/<name>/          main: wiring only (config, adapters, start/stop)

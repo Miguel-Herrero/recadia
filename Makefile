@@ -4,12 +4,15 @@ SHELL := /usr/bin/env bash
 
 ROOT      := $(CURDIR)
 BIN       := $(ROOT)/bin
-MODULES    = $(shell go list -m -f '{{.Dir}}')
+# Every module builds on its own, exactly as its container image will.
+# go.work exists only so editors see every module at once.
+export GOWORK := off
+MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -path '*/.git/*' -exec dirname {} \; | sort)
 # Pinned linter, built with the local Go toolchain so it can read its export data.
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test check evidence tools clean docs docs-build
+.PHONY: help lint arch test test-short check evidence tools clean docs docs-build new-service migrate-lint
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -27,22 +30,41 @@ $(BIN)/httptimeout: $(shell find tools -name '*.go' -not -path '*/testdata/*') t
 lint: tools ## golangci-lint and httptimeout on every module
 	@for m in $(MODULES); do \
 		echo "lint: $${m#$(ROOT)/}"; \
-		(cd "$$m" && $(GOLANGCI_LINT) run ./... && $(BIN)/httptimeout ./...); \
+		(cd "$$m" && $(GOLANGCI_LINT) run --config $(ROOT)/.golangci.yml ./... && $(BIN)/httptimeout ./...); \
 	done
 
 arch: ## Hexagonal layering (go-arch-lint) on every module with a .go-arch-lint.yml
 	@found=0; for m in $(MODULES); do \
 		if [[ -f "$$m/.go-arch-lint.yml" ]]; then found=1; \
 			echo "arch: $${m#$(ROOT)/}"; \
-			GOWORK=off go -C tools tool go-arch-lint check --project-path "$$m" --output-color=false; \
+			go -C tools tool go-arch-lint check --project-path "$$m" --output-color=false; \
 		fi; \
 	done; [[ $$found == 1 ]] || echo "arch: no services yet"
 
-test: ## Unit tests with the race detector on every module
+test: ## All tests with the race detector; adapter tests need Docker (skipped without it, except in CI)
 	@for m in $(MODULES); do \
 		echo "test: $${m#$(ROOT)/}"; \
 		(cd "$$m" && go test -race -count=1 ./...); \
 	done
+
+test-short: ## Tests that need no infrastructure
+	@for m in $(MODULES); do \
+		(cd "$$m" && go test -short -race -count=1 ./...); \
+	done
+
+new-service: ## Create a service from the template: make new-service NAME=<name>
+	@[[ -n "$(NAME)" ]] || { echo "usage: make new-service NAME=<name>"; exit 2; }
+	@scripts/new-service.sh "$(NAME)"
+
+ATLAS_VERSION := v1.4.0
+ATLAS := $(BIN)/atlas-$(ATLAS_VERSION)
+
+$(ATLAS):
+	@scripts/tools/install-atlas.sh $(ATLAS_VERSION) $(ATLAS)
+
+# BASE=<git ref> lints the migrations added since that ref; without it, the latest one per service.
+migrate-lint: $(ATLAS) ## Validate and lint migrations on a throwaway MySQL (needs Docker)
+	@scripts/migrate-lint.sh $(ATLAS) $(BASE)
 
 check: lint arch test ## Everything the Go CI job runs
 

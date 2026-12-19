@@ -12,5 +12,6 @@
 | [0008](0008-hand-built-bootstrap.md) | M0 is built by hand; everything after goes through the flow | Accepted |
 | [0009](0009-agent-access-through-tools.md) | Agents access the system through scoped tools, never raw credentials | Accepted |
 | [0010](0010-local-object-storage.md) | SeaweedFS for local S3-compatible storage | Accepted |
+| [0011](0011-service-template-and-migration-lint.md) | A living service template, standalone modules, and Atlas community edition | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

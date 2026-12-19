@@ -37,7 +37,10 @@ jobs:
               - '.golangci.yml'
               - 'Makefile'
               - 'platform/archlint/**'
-              - 'scripts/evidence/**'
+              - 'platform/atlas/**'
+              - 'platform/template/**'
+              - '**/migrations/**'
+              - 'scripts/**'
               - '.github/workflows/go.yml'
 
   # Skipped (which counts as passing) when no Go-related file changed.
@@ -49,16 +52,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # migration lint compares with the base branch
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/go.mod
           cache-dependency-path: '**/go.sum'
-      - name: Lint, architecture and tests
+      - name: Lint, architecture and tests (adapter tests against containers)
         run: make check
+      - name: Migrations added by this change
+        run: make migrate-lint BASE=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
       - name: Guardrails still catch what they should
         run: |
           make evidence AC=m0-lint-timeout-rule
           make evidence AC=m0-arch-lint
+          make evidence AC=m0-migration-lint
+      - name: Service template
+        run: |
+          make evidence AC=m0-template-generate
+          make evidence AC=m0-template-tests
+          make evidence AC=m0-template-run
       - name: Evidence summary
         if: always()
         run: |

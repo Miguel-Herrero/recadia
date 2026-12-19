@@ -7,7 +7,11 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 echo "1) the real docs build with --strict:"
-"$mkdocs" build --strict --quiet -d "$tmp/site"
+# Never --quiet: it hides the warnings, and --strict only fails on warnings it saw.
+if ! out=$("$mkdocs" build --strict -d "$tmp/site" 2>&1); then
+  grep -v '^INFO' <<<"$out"
+  exit 1
+fi
 echo "ok"
 
 echo "2) the same docs plus one broken link must fail:"

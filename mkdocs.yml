@@ -33,6 +33,8 @@ nav:
   - Architecture:
       - Principles: architecture/principles.md
       - Decisions (ADRs): adr/README.md
+  - Operations:
+      - Repository rules: operations/repository-rules.md
   - Reference:
       - Platform patterns: reference/platform-patterns.md
       - Epics: reference/epics.md

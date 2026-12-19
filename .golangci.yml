@@ -1,0 +1,31 @@
+# Shared golangci-lint configuration for every Go module (golangci-lint v2).
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+    - usestdlibvars
+  exclusions:
+    generated: strict
+    paths:
+      - testdata
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

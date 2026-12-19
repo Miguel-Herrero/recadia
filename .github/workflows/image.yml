@@ -119,7 +119,7 @@ jobs:
         if: steps.vars.outputs.push != 'true'
         env:
           PUSH: ${{ steps.vars.outputs.push }}
-          BUILD_DIGEST: ${{ steps.build.outputs.digest }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
         run: make evidence AC=m0-image-pr-not-pushed
 
       - name: Evidence summary

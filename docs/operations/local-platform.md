@@ -1,0 +1,48 @@
+# Local platform (lite profile)
+
+The whole platform on a laptop, with no cloud account ([ADR 0001](../adr/0001-local-first.md)).
+
+```bash
+make up      # start and wait until every service is healthy (idempotent)
+make ps      # services and health
+make logs S=nats
+make down    # stop, keep data
+make reset   # stop and delete all data
+```
+
+Defaults come from `.env.example`. Copy it to `.env` to change ports or credentials; `.env` is
+git-ignored. Every port is bound to `127.0.0.1`.
+
+| Service | Image | Port(s) | Role |
+|---|---|---|---|
+| `mysql` | MySQL 8.4 (LTS) | 3306 | Transactional data; one schema per service |
+| `redis-cache` | Valkey 9.2 | 6379 | Cache: **no persistence**, evicts least-recently-used keys at 128 MB |
+| `redis-queue` | Valkey 9.2 | 6380 | asynq jobs: **append-only persistence**, **never evicts** (`noeviction`) |
+| `nats` | NATS 2.15 with JetStream | 4222, monitor 8222 | Domain events |
+| `s3` | SeaweedFS 4.58 | 8333 | S3-compatible object storage; bucket `recadia` created by `make up` |
+| `lgtm` | grafana/otel-lgtm 0.44 | Grafana 3000, OTLP 4317/4318 | Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector |
+| `mailpit` | Mailpit 1.35 | SMTP 1025, UI 8025 | Catches every email sent locally |
+
+Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
+MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).
+
+## Memory at idle
+
+Measured by CI on every change to the profile (`make evidence AC=m0-lite-memory`, workflow `lite`),
+after 60 s idle with no traffic:
+
+| Service | linux/amd64 | linux/arm64 |
+|---|---|---|
+| `lgtm` (Grafana, Prometheus, Loki, Tempo, collector) | 452 MiB | 460 MiB |
+| `mysql` | 425 MiB | 427 MiB |
+| `s3` | 43 MiB | 32 MiB |
+| `mailpit` | 7 MiB | 7 MiB |
+| `redis-cache` | 4 MiB | 7 MiB |
+| `redis-queue` | 4 MiB | 6 MiB |
+| `nats` | 5 MiB | 5 MiB |
+| **Total** | **940 MiB** | **944 MiB** |
+
+First measured on 2026-12-19 (PR #13). On macOS add the Docker VM's own overhead; budget about
+2 GB for the VM to leave room for services and traffic.
+
+The full profile (Kubernetes, M3) is budgeted separately.

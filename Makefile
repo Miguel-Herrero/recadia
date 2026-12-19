@@ -12,7 +12,7 @@ GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 .PHONY: help lint arch test check evidence tools clean docs docs-build
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 tools: $(BIN)/httptimeout $(GOLANGCI_LINT) ## Build the linters (pinned golangci-lint and our own)
 
@@ -65,3 +65,5 @@ docs-build: $(DOCS_VENV)/bin/mkdocs ## Strict docs build (fails on broken links)
 
 clean: ## Remove build output and local evidence
 	@rm -rf bin .evidence
+
+include platform/lite/lite.mk

@@ -1,0 +1,23 @@
+# Lite profile targets, included by the root Makefile.
+ENV_FILE ?= $(if $(wildcard $(ROOT)/.env),$(ROOT)/.env,$(ROOT)/.env.example)
+export ENV_FILE
+COMPOSE := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE)
+
+.PHONY: up down reset ps logs
+
+up: ## Start the lite profile and wait until every service is healthy
+	@$(COMPOSE) up -d --wait --wait-timeout 300
+	@set -a; source $(ENV_FILE); set +a; platform/lite/init.sh
+	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}"
+
+down: ## Stop the lite profile (data is kept)
+	@$(COMPOSE) down
+
+reset: ## Stop the lite profile and delete its data volumes
+	@$(COMPOSE) down --volumes
+
+ps: ## Show lite profile services and their health
+	@$(COMPOSE) ps
+
+logs: ## Follow lite profile logs (S=<service> for one)
+	@$(COMPOSE) logs -f $(S)

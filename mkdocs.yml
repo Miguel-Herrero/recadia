@@ -9,6 +9,15 @@ theme:
     - navigation.top
     - search.suggest
     - content.code.copy
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: info
+    unrecognized_links: warn
 markdown_extensions:
   - admonition
   - attr_list
@@ -32,7 +41,17 @@ nav:
       - Evidence: playbook/evidence.md
   - Architecture:
       - Principles: architecture/principles.md
-      - Decisions (ADRs): adr/README.md
+      - Decisions (ADRs):
+          - Index: adr/README.md
+          - 0001 Local-first: adr/0001-local-first.md
+          - 0002 Public monorepo: adr/0002-public-monorepo.md
+          - 0003 Model-agnostic agents: adr/0003-model-agnostic-agents.md
+          - 0004 Risk tiers and agent permissions: adr/0004-risk-tiers-and-agent-permissions.md
+          - 0005 Go, hexagonal: adr/0005-go-hexagonal.md
+          - 0006 MySQL, asynq, NATS: adr/0006-mysql-asynq-nats.md
+          - 0007 Docs as single source: adr/0007-docs-single-source.md
+          - 0008 Hand-built bootstrap: adr/0008-hand-built-bootstrap.md
+          - 0009 Agent access through tools: adr/0009-agent-access-through-tools.md
   - Operations:
       - Repository rules: operations/repository-rules.md
   - Reference:

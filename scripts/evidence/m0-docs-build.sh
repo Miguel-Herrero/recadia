@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# AC: the docs build strictly, and a broken internal link makes the build fail.
+set -euo pipefail
+export NO_MKDOCS_2_WARNING=1
+mkdocs="${MKDOCS:-mkdocs}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+echo "1) the real docs build with --strict:"
+"$mkdocs" build --strict --quiet -d "$tmp/site"
+echo "ok"
+
+echo "2) the same docs plus one broken link must fail:"
+cp -R docs mkdocs.yml "$tmp/"
+printf '\nSee [a page that does not exist](does-not-exist.md).\n' >> "$tmp/docs/index.md"
+if out=$(cd "$tmp" && "$mkdocs" build --strict -d "$tmp/site2" 2>&1); then
+  echo "unexpected: broken link passed"
+  exit 1
+fi
+grep -i "does-not-exist.md" <<<"$out"
+echo "broken link failed the build as expected"

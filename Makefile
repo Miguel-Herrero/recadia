@@ -9,7 +9,7 @@ MODULES    = $(shell go list -m -f '{{.Dir}}')
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test check evidence tools clean
+.PHONY: help lint arch test check evidence tools clean docs docs-build
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -48,7 +48,20 @@ check: lint arch test ## Everything the Go CI job runs
 
 evidence: ## Run one evidence script: make evidence AC=<id>
 	@[[ -n "$(AC)" ]] || { echo "usage: make evidence AC=<id>"; exit 2; }
-	@scripts/evidence/run.sh "$(AC)"
+	@PATH="$(DOCS_VENV)/bin:$$PATH" scripts/evidence/run.sh "$(AC)"
+
+DOCS_VENV := $(ROOT)/.venv-docs
+
+$(DOCS_VENV)/bin/mkdocs: docs/requirements.txt
+	@python3 -m venv $(DOCS_VENV)
+	@$(DOCS_VENV)/bin/pip install --quiet -r docs/requirements.txt
+	@touch $@
+
+docs: $(DOCS_VENV)/bin/mkdocs ## Serve the docs site locally on http://127.0.0.1:8000
+	@NO_MKDOCS_2_WARNING=1 $(DOCS_VENV)/bin/mkdocs serve
+
+docs-build: $(DOCS_VENV)/bin/mkdocs ## Strict docs build (fails on broken links)
+	@NO_MKDOCS_2_WARNING=1 $(DOCS_VENV)/bin/mkdocs build --strict --quiet
 
 clean: ## Remove build output and local evidence
 	@rm -rf bin .evidence

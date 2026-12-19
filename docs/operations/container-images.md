@@ -6,7 +6,7 @@ Every service is shipped as one image, built by the reusable workflow
 | Step | Pull request | `main` or a `v*` tag |
 |---|---|---|
 | Build for `linux/amd64` and `linux/arm64` (Go cross-compiles; no emulation) | yes | yes |
-| Trivy scan: **fails on a critical vulnerability that has a fix** | yes | yes |
+| Trivy scan: **fails on a critical vulnerability that has a fix** (`scripts/trivy-gate.sh`); the same job proves the gate fails on a 2019 Alpine image | yes | yes |
 | SBOM (Syft, SPDX), kept as a workflow artifact | yes | yes |
 | Push to `ghcr.io/miguel-herrero/recadia/<service>` | **no** (no registry login either) | yes |
 | Sign with Cosign, keyless (the workflow's GitHub OIDC identity) | no | yes |

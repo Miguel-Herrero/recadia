@@ -29,6 +29,7 @@ grep -rlF "$old_module" "$dest" | while IFS= read -r f; do
 done
 NAME="$name" perl -pi -e 's/^const serviceName = "template"$/const serviceName = "$ENV{NAME}"/' "$dest/cmd/$name/config.go"
 NAME="$name" perl -pi -e 's/^\/\/ Command template /\/\/ Command $ENV{NAME} /' "$dest/cmd/$name/main.go"
+NAME="$name" perl -pi -e 's{\./cmd/template\b}{./cmd/$ENV{NAME}}g' "$dest/Dockerfile"
 NAME="$name" perl -pi -e '
   s/^# Service template$/# $ENV{NAME}/;
   s{platform/template/service}{services/$ENV{NAME}}g;

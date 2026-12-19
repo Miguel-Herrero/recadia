@@ -57,6 +57,7 @@ nav:
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Local platform: operations/local-platform.md
+      - Container images: operations/container-images.md
   - Reference:
       - Platform patterns: reference/platform-patterns.md
       - Epics: reference/epics.md

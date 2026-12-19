@@ -17,6 +17,7 @@ echo "2) no trace of the template is left:"
 if grep -rn "platform/template" "$svc"; then exit 1; fi
 grep -n 'const serviceName' "$svc/cmd/courier-eta/config.go"
 head -2 "$svc/go.mod"
+grep -n 'go build' "$svc/Dockerfile" | grep -F './cmd/courier-eta'
 
 echo "3) build:"
 (cd "$svc" && go build ./... && go vet ./...)

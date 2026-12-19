@@ -61,7 +61,7 @@ docs: $(DOCS_VENV)/bin/mkdocs ## Serve the docs site locally on http://127.0.0.1
 	@NO_MKDOCS_2_WARNING=1 $(DOCS_VENV)/bin/mkdocs serve
 
 docs-build: $(DOCS_VENV)/bin/mkdocs ## Strict docs build (fails on broken links)
-	@NO_MKDOCS_2_WARNING=1 $(DOCS_VENV)/bin/mkdocs build --strict --quiet
+	@NO_MKDOCS_2_WARNING=1 $(DOCS_VENV)/bin/mkdocs build --strict
 
 clean: ## Remove build output and local evidence
 	@rm -rf bin .evidence

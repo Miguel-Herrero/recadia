@@ -1,0 +1,68 @@
+name: go
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Always runs, so required checks never wait on a workflow that did not start.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            go:
+              - '**/*.go'
+              - '**/go.mod'
+              - '**/go.sum'
+              - 'go.work'
+              - '.golangci.yml'
+              - 'Makefile'
+              - 'platform/archlint/**'
+              - 'scripts/evidence/**'
+              - '.github/workflows/go.yml'
+
+  # Skipped (which counts as passing) when no Go-related file changed.
+  go:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: Lint, architecture and tests
+        run: make check
+      - name: Guardrails still catch what they should
+        run: |
+          make evidence AC=m0-lint-timeout-rule
+          make evidence AC=m0-arch-lint
+      - name: Evidence summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in .evidence/*.txt; do
+            { echo "### $(basename "$f" .txt)"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done

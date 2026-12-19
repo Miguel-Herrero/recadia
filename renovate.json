@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits"
+  ],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "postUpdateOptions": ["gomodTidy"],
+  "prConcurrentLimit": 5,
+  "packageRules": [
+    {
+      "description": "Small updates travel together, once a week",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "groupName": "minor and patch updates"
+    },
+    {
+      "description": "Major updates wait for an explicit approval on the dependency dashboard",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

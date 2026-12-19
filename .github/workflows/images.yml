@@ -1,0 +1,64 @@
+name: images
+
+# One image per service: every directory with a Dockerfile under services/,
+# plus the service template, so the template's image is proven too.
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'platform/template/**'
+      - '.github/workflows/image.yml'
+      - '.github/workflows/images.yml'
+      - 'scripts/evidence/m0-image-*'
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'services/**'
+      - 'platform/template/**'
+      - '.github/workflows/image.yml'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      services: ${{ steps.find.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: find
+        run: |
+          services=$(
+            { find services -mindepth 2 -maxdepth 2 -name Dockerfile 2>/dev/null || true; echo platform/template/service/Dockerfile; } \
+            | while read -r f; do
+                dir=$(dirname "$f"); name=$(basename "$dir"); [[ "$dir" == platform/template/service ]] && name=template
+                printf '{"context":"%s","name":"%s"}\n' "$dir" "$name"
+              done | jq -cs .)
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+          echo "$services"
+
+  image:
+    needs: discover
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.discover.outputs.services) }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/image.yml
+    with:
+      context: ${{ matrix.service.context }}
+      name: ${{ matrix.service.name }}

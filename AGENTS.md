@@ -46,5 +46,11 @@ source of truth (ADR 0007): follow it, and do not restate it here.
 
 ## Commands
 
-Filled in as M0 lands: `make up`, `make down`, `make test`, `make lint`, `make evidence AC=<id>`,
-`make docs`.
+- `make check`: lint (pinned golangci-lint + `httptimeout`), architecture (go-arch-lint) and tests,
+  for every module in `go.work`. Run it before every push.
+- `make evidence AC=<id>`: run `scripts/evidence/<id>.sh`; output in `.evidence/<id>.txt`.
+- `make help`: everything else.
+- A new Go module must be added to `go.work`. A new service gets `.go-arch-lint.yml` from
+  `platform/archlint/go-arch-lint.yml`.
+
+Repository rules and the checks behind them: `docs/operations/repository-rules.md`.

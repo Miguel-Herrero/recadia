@@ -1,0 +1,40 @@
+# Ownership per fictional team (docs/company/teams.md).
+# M0: every team maps to the single maintainer (@Miguel-Herrero).
+# Later: move the repo to a free GitHub organisation and use @<org>/<team> handles.
+
+*                              @Miguel-Herrero
+
+# Platform
+/platform/                     @Miguel-Herrero
+/gitops/                       @Miguel-Herrero
+/agents/                       @Miguel-Herrero
+/.github/                      @Miguel-Herrero
+/services/edge/                @Miguel-Herrero
+/services/identity/            @Miguel-Herrero
+
+# Logistics
+/services/orders/              @Miguel-Herrero
+/services/dispatch/            @Miguel-Herrero
+/services/courier-location/    @Miguel-Herrero
+/services/tracking/            @Miguel-Herrero
+/services/city-sim/            @Miguel-Herrero
+
+# Marketplace
+/services/catalog/             @Miguel-Herrero
+/services/pricing/             @Miguel-Herrero
+/services/notifications/       @Miguel-Herrero
+
+# Payments
+/services/checkout/            @Miguel-Herrero
+/services/payments/            @Miguel-Herrero
+/services/ledger/              @Miguel-Herrero
+/services/risk/                @Miguel-Herrero
+
+# Fiscal
+/services/invoicing/           @Miguel-Herrero
+
+# Ops tools
+/services/backoffice/          @Miguel-Herrero
+
+# Mobile (M6)
+/apps/                         @Miguel-Herrero

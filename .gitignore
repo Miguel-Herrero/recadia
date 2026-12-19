@@ -1,0 +1,27 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Go
+bin/
+dist/
+coverage.out
+*.test
+
+# Local env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code local files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Docs build
+site/
+
+# Evidence output (CI attaches it to PRs)
+.evidence/

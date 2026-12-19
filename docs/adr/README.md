@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-local-first.md) | Local-first platform, portable to any Kubernetes | Accepted |
+| [0002](0002-public-monorepo.md) | One public monorepo | Accepted |
+| [0003](0003-model-agnostic-agents.md) | Agents are contracts; runners are swappable | Accepted |
+| [0004](0004-risk-tiers-and-agent-permissions.md) | Risk tiers applied by CI; agents never deploy | Accepted |
+| [0005](0005-go-hexagonal.md) | Go services, hexagonal layout enforced by a linter | Accepted |
+| [0006](0006-mysql-asynq-nats.md) | MySQL for state, asynq for work, NATS JetStream for events | Accepted |
+| [0007](0007-docs-single-source.md) | `docs/` is the single source for people and agents | Accepted |
+| [0008](0008-hand-built-bootstrap.md) | M0 is built by hand; everything after goes through the flow | Accepted |
+| [0009](0009-agent-access-through-tools.md) | Agents access the system through scoped tools, never raw credentials | Accepted |
+
+Template: Context, Decision, Consequences. Keep each under a page.

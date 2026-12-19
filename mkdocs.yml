@@ -1,0 +1,43 @@
+site_name: Recadia engineering
+site_description: A fictional last-mile delivery company used to test an AI-driven SDLC end to end.
+repo_url: https://github.com/Miguel-Herrero/recadia
+edit_uri: edit/main/docs/
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+nav:
+  - Home: index.md
+  - The company:
+      - Overview: company/overview.md
+      - Targets, scale and calendar: company/targets.md
+      - Teams and ownership: company/teams.md
+  - Playbook:
+      - The AI-SDLC flow: playbook/ai-sdlc.md
+      - Writing issues: playbook/writing-issues.md
+      - Definition of Done: playbook/definition-of-done.md
+      - Risk tiers: playbook/risk-tiers.md
+      - Evidence: playbook/evidence.md
+  - Architecture:
+      - Principles: architecture/principles.md
+      - Decisions (ADRs): adr/README.md
+  - Reference:
+      - Platform patterns: reference/platform-patterns.md
+      - Epics: reference/epics.md
+      - Incident catalog: reference/incident-catalog.md
+      - Review lessons: reference/review-lessons.md
+  - Journal:
+      - About: journal/README.md
+      - "2026-12-19: Why Recadia exists": journal/2026-12-19-why-recadia.md

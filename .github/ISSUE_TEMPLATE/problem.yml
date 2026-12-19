@@ -1,0 +1,44 @@
+name: Problem
+description: Something is wrong or missing. Describe the problem and what done looks like, not the tasks.
+labels: []
+body:
+  - type: textarea
+    id: plain
+    attributes:
+      label: In plain words
+      description: 3-5 sentences for someone who does not know the system. What happens in the world (orders, couriers, money, deadlines) and who it affects. No service names or jargon. Never more confident than the body.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong or missing today, with the evidence for it.
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What is true when this is done.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Each criterion verifiable, each with its evidence command. The global Definition of Done is implied.
+      value: |
+        - [ ] …
+              Evidence: `make evidence AC=…`
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Constraints, links, prior art. Long proofs go in a collapsed <details> block whose summary states the conclusion.

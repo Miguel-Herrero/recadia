@@ -1,0 +1,33 @@
+name: Incident
+description: Something broke in production (opened by people or by the triage agent).
+labels: ["type:incident"]
+body:
+  - type: textarea
+    id: plain
+    attributes:
+      label: In plain words
+      description: What customers, couriers, merchants or finance experienced, since when, and how many. Say what is not known yet.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Who is affected, how badly, is it ongoing.
+    validations:
+      required: true
+  - type: textarea
+    id: timeline
+    attributes:
+      label: Timeline
+      description: Alerts, deploys, flag changes, migrations and experiments around the start (from change annotations).
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: Marked as a hypothesis until evidence confirms it. Include what would disprove it.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Queries and their results. Put long outputs in <details>.

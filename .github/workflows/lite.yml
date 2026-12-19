@@ -1,0 +1,56 @@
+name: lite
+
+# Brings the lite profile up on both architectures and records health and idle memory.
+on:
+  pull_request:
+    paths:
+      - 'platform/lite/**'
+      - '.env.example'
+      - 'Makefile'
+      - 'scripts/evidence/m0-lite-*'
+      - '.github/workflows/lite.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'platform/lite/**'
+      - '.env.example'
+      - '.github/workflows/lite.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  up:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start and check health
+        run: make evidence AC=m0-lite-healthy
+      - name: Start again (must be idempotent)
+        run: make up
+      - name: Idle memory
+        run: make evidence AC=m0-lite-memory
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f platform/lite/compose.yaml --env-file .env.example logs --tail 80
+      - name: Stop and delete data
+        if: always()
+        run: make reset
+      - name: Evidence summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in .evidence/*.txt; do
+            { echo "### $(basename "$f" .txt) (${{ matrix.runner }})"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done

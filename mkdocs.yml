@@ -35,6 +35,7 @@ nav:
       - Decisions (ADRs): adr/README.md
   - Operations:
       - Repository rules: operations/repository-rules.md
+      - Local platform: operations/local-platform.md
   - Reference:
       - Platform patterns: reference/platform-patterns.md
       - Epics: reference/epics.md

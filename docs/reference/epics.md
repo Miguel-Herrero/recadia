@@ -52,10 +52,10 @@ Each line is a candidate issue: a business problem with a verifiable Definition 
 - MySQL 8 behind ProxySQL with a read replica; heavy reads go to the replica.
 - **Online migrations** with Atlas (gh-ost for large tables); dry run and lint mandatory in CI;
   dangerous patterns blocked (NOT NULL without default, unbounded backfills in the migration itself).
-- Backups to MinIO and a **tested restore** on a schedule. A backup never restored does not count.
+- Backups to object storage and a **tested restore** on a schedule. A backup never restored does not count.
 - **Redis:** cache with TTL plus jitter and single-flight; GEO for couriers; rate-limit counters;
   locks with expiry; eviction and persistence chosen per use.
-- **S3 (MinIO):** product images and invoice PDFs; short-lived presigned URLs; versioning;
+- **S3 (SeaweedFS locally):** product images and invoice PDFs; short-lived presigned URLs; versioning;
   lifecycle rules; encryption at rest.
 - Outbox pattern for publishing events.
 
@@ -188,5 +188,5 @@ Things that rot without anyone changing a line.
 - **A new dependency** (not a bump) needs a justification in the PR and is `risk:high`.
 - CI jobs for dependency PRs have no secrets and no write tokens.
 - **Expiry watch:** TLS certificates, signing keys, tokens, Go and MySQL end-of-life dates, and stale feature flags, each alerting weeks before.
-- Disk and retention: logs, traces, backups and MinIO buckets have retention rules and a disk-full alert.
+- Disk and retention: logs, traces, backups and object-storage buckets have retention rules and a disk-full alert.
 - Scheduled maintenance windows announced in the business calendar (no deploys, alerts annotated).

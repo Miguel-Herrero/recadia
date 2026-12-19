@@ -23,7 +23,7 @@ practice and does not document any particular company.
 | Pattern | Free equivalent |
 |---|---|
 | A golden-path CLI generating CI from a small manifest of composable blocks (prepare, compile, test, lint, dockerize, deploy, catalog, code review, DB migrations, release) | GitHub Actions reusable workflows |
-| Self-service infrastructure by PR (database, secret, LLM key, OIDC client, Redis, bucket) | Backstage Scaffolder or a script + PR; OpenTofu modules; MinIO |
+| Self-service infrastructure by PR (database, secret, LLM key, OIDC client, Redis, bucket) | Backstage Scaffolder or a script + PR; OpenTofu modules; SeaweedFS for buckets |
 | Certified images: acceptance tests, then signing, then signature verification at admission, with an audited emergency override | Cosign + Kyverno `verifyImages` |
 | SBOM per image and a queryable graph ("who uses library X version Y?") | Syft + GUAC or Dependency-Track |
 | Vulnerability scanning | Trivy |
@@ -66,7 +66,7 @@ practice and does not document any particular company.
 |---|---|
 | Managed MySQL behind a connection proxy, with read replicas | MySQL 8 + ProxySQL in containers |
 | Online, zero-downtime schema migrations with a mandatory dry run in CI | Atlas, gh-ost, Skeema |
-| Redis, Postgres, OpenSearch, ClickHouse, object storage | All available as OSS containers; MinIO for S3 |
+| Redis, Postgres, OpenSearch, ClickHouse, object storage | All available as OSS containers; SeaweedFS or RustFS for S3 |
 | A company-wide event bus: protobuf message types in a central inventory with a linter, an emulator for tests, a forwarder to the data warehouse | NATS JetStream + Buf |
 | Job queues for deferred work | asynq (Go, Redis), River |
 | Feature flags with SDKs and flag-hygiene policies | OpenFeature + flagd, Unleash, Flagr |

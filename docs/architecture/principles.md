@@ -32,7 +32,7 @@ services/<name>/
 | Transactional data | **MySQL 8** behind ProxySQL, one schema per service | The industry default at high volume; online migrations and replicas are a real operational skill |
 | Migrations | Atlas (declarative + versioned), **dry run and lint in CI**; gh-ost for large online changes | Large-table migrations are a classic outage source |
 | Cache, geo, rate-limit counters, locks | Redis | Eviction policy and persistence decided **per use**: a cache does not persist; a queue does |
-| Files | S3 API (MinIO locally): presigned URLs with short expiry, versioning, lifecycle rules | Invoice PDFs, product images |
+| Files | S3 API (SeaweedFS locally): presigned URLs with short expiry, versioning, lifecycle rules | Invoice PDFs, product images |
 | **Work to do** (one consumer, retries, scheduling) | **asynq** (Redis) + asynqmon | Deferred jobs: tax submissions, payouts, retries with backoff |
 | **Facts that happened** (many subscribers) | **NATS JetStream**, protobuf schemas in a central registry, Buf lint and breaking checks | Order and payment events between domains |
 

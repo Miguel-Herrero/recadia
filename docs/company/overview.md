@@ -30,7 +30,7 @@ Go by default; one small TypeScript back office.
 |---|---|---|
 | `edge` | Routing, authentication, rate limiting, request size limits, timeouts | Envoy Gateway or Kong OSS (DB-less), Redis counters |
 | `identity` | Customer, courier and merchant login (JWT); staff and agents through an IdP | Keycloak |
-| `catalog` | Merchants, products, stock, opening hours | MySQL, Redis cache, product images in S3 (MinIO) with presigned URLs |
+| `catalog` | Merchants, products, stock, opening hours | MySQL, Redis cache, product images in S3 (SeaweedFS locally) with presigned URLs |
 | `checkout` | Cart to order, with an **idempotency key** | MySQL, Redis |
 | `orders` | Order state machine (created, accepted, preparing, picked up, delivered or cancelled); publishes events through an **outbox** | MySQL, event bus |
 | `courier-location` | High-frequency position ingestion (gRPC stream or WebSocket). **The high-volume part** | Redis GEO, NATS JetStream |

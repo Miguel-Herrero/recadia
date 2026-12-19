@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewItem(t *testing.T) {
-	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.FixedZone("CET", 3600))
+	now := time.Date(2026, 12, 19, 10, 0, 0, 123456789, time.FixedZone("CET", 3600))
 	tests := []struct {
 		name, itemName, category string
 		id                       domain.ItemID
@@ -38,8 +38,8 @@ func TestNewItem(t *testing.T) {
 			if got.Name != strings.TrimSpace(tt.itemName) || got.Category != tt.wantCategory {
 				t.Errorf("got %+v", got)
 			}
-			if got.CreatedAt.Location() != time.UTC {
-				t.Errorf("CreatedAt not in UTC: %v", got.CreatedAt)
+			if got.CreatedAt.Location() != time.UTC || got.CreatedAt.Nanosecond()%1000 != 0 {
+				t.Errorf("CreatedAt must be UTC with microsecond precision: %v", got.CreatedAt)
 			}
 		})
 	}

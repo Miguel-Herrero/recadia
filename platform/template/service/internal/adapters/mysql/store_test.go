@@ -48,7 +48,7 @@ func TestStore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Name != item.Name || !got.CreatedAt.Equal(item.CreatedAt.Truncate(time.Microsecond)) {
+		if got.Name != item.Name || !got.CreatedAt.Equal(item.CreatedAt) {
 			t.Errorf("got %+v, want %+v", got, item)
 		}
 		if _, err := store.Get(ctx, "missing"); !errors.Is(err, domain.ErrNotFound) {

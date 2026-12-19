@@ -49,5 +49,6 @@ func NewItem(id ItemID, name, category string, createdAt time.Time) (Item, error
 	if category == "" {
 		category = UncategorizedCategory
 	}
-	return Item{ID: id, Name: name, Category: category, CreatedAt: createdAt.UTC()}, nil
+	// Microseconds: what the database keeps. MySQL rounds, not truncates, extra digits.
+	return Item{ID: id, Name: name, Category: category, CreatedAt: createdAt.UTC().Truncate(time.Microsecond)}, nil
 }

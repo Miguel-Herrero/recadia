@@ -25,3 +25,6 @@ site/
 
 # Evidence output (CI attaches it to PRs)
 .evidence/
+
+# Python virtualenvs (docs tooling)
+.venv*/

@@ -31,9 +31,18 @@ MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/001
 Measured by CI on every change to the profile (`make evidence AC=m0-lite-memory`, workflow `lite`),
 after 60 s idle with no traffic:
 
-| Runner | Total |
-|---|---|
-| linux/amd64 | *filled in from the first CI run* |
-| linux/arm64 | *filled in from the first CI run* |
+| Service | linux/amd64 | linux/arm64 |
+|---|---|---|
+| `lgtm` (Grafana, Prometheus, Loki, Tempo, collector) | 452 MiB | 460 MiB |
+| `mysql` | 425 MiB | 427 MiB |
+| `s3` | 43 MiB | 32 MiB |
+| `mailpit` | 7 MiB | 7 MiB |
+| `redis-cache` | 4 MiB | 7 MiB |
+| `redis-queue` | 4 MiB | 6 MiB |
+| `nats` | 5 MiB | 5 MiB |
+| **Total** | **940 MiB** | **944 MiB** |
+
+First measured on 2026-12-19 (PR #13). On macOS add the Docker VM's own overhead; budget about
+2 GB for the VM to leave room for services and traffic.
 
 The full profile (Kubernetes, M3) is budgeted separately.

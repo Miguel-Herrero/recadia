@@ -69,8 +69,8 @@ for p in d["panels"]:
         result = json.load(urllib.request.urlopen(url))["data"]["result"]
         series = ", ".join(" ".join(v for k, v in sorted(r["metric"].items())) for r in result) or "no series"
         print(f"    {p['title']}: {len(result)} series ({series})")
-        # Ratio panels are rightly empty when nothing failed; traffic panels are not.
-        if not result and "ratio" not in p["title"].lower():
+        # With traffic every panel has data; ratios read 0 when nothing failed.
+        if not result:
             print("      ^ expected data: the template had traffic")
             failed = True
 sys.exit(1 if failed else 0)

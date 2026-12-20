@@ -25,28 +25,31 @@ const (
 
 var ds = dashboard.DataSourceRef{Type: cog.ToPtr("prometheus"), Uid: cog.ToPtr("${datasource}")}
 
-// Query is one panel query, kept so tests and evidence can run it.
+// Query is one panel query. Every query returns data while the service has
+// traffic: ratios read 0, not "no data", when nothing failed, because the
+// failed count falls back to "total * 0", which is empty only without traffic.
 type Query struct {
 	Panel string
 	Expr  string
-	// Traffic is true when the query must return data while the service has
-	// traffic; error queries may rightly be empty.
-	Traffic bool
 }
 
 // REDQueries lists every query of the RED dashboard, in panel order.
 func REDQueries() []Query {
 	byRoute := `{job="$job"}`
 	failed := `{job="$job", error_type!=""}`
+	httpTotal := `sum by (http_route) (rate(` + httpDuration + `_count` + byRoute + `[$__rate_interval]))`
+	consumerTotal := `sum by (messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_count` + byRoute + `[$__rate_interval]))`
 	return []Query{
-		{"Requests per second", `sum by (http_request_method, http_route) (rate(` + httpDuration + `_count` + byRoute + `[$__rate_interval]))`, true},
-		{"5xx ratio", `sum by (http_route) (rate(` + httpDuration + `_count{job="$job", http_response_status_code=~"5.."}[$__rate_interval]))
-  / sum by (http_route) (rate(` + httpDuration + `_count` + byRoute + `[$__rate_interval]))`, false},
-		{"Duration p99", `histogram_quantile(0.99, sum by (le, http_route) (rate(` + httpDuration + `_bucket` + byRoute + `[$__rate_interval])))`, true},
-		{"Messages per second", `sum by (messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_count` + byRoute + `[$__rate_interval]))`, true},
-		{"Failure ratio", `sum by (messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_count` + failed + `[$__rate_interval]))
-  / sum by (messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_count` + byRoute + `[$__rate_interval]))`, false},
-		{"Processing p99", `histogram_quantile(0.99, sum by (le, messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_bucket` + byRoute + `[$__rate_interval])))`, true},
+		{"Requests per second", `sum by (http_request_method, http_route) (rate(` + httpDuration + `_count` + byRoute + `[$__rate_interval]))`},
+		{"5xx ratio", `(sum by (http_route) (rate(` + httpDuration + `_count{job="$job", http_response_status_code=~"5.."}[$__rate_interval]))
+  or ` + httpTotal + ` * 0)
+  / ` + httpTotal},
+		{"Duration p99", `histogram_quantile(0.99, sum by (le, http_route) (rate(` + httpDuration + `_bucket` + byRoute + `[$__rate_interval])))`},
+		{"Messages per second", `sum by (messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_count` + byRoute + `[$__rate_interval]))`},
+		{"Failure ratio", `(sum by (messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_count` + failed + `[$__rate_interval]))
+  or ` + consumerTotal + ` * 0)
+  / ` + consumerTotal},
+		{"Processing p99", `histogram_quantile(0.99, sum by (le, messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_bucket` + byRoute + `[$__rate_interval])))`},
 	}
 }
 

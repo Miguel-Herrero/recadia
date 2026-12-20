@@ -46,3 +46,11 @@ First measured on 2026-12-19 (PR #13). On macOS add the Docker VM's own overhead
 2 GB for the VM to leave room for services and traffic.
 
 The full profile (Kubernetes, M3) is budgeted separately.
+
+## Dashboards
+
+The lite Grafana (<http://localhost:3000>, no login) provisions the generated dashboards from
+`platform/observability/grafana/dashboards` into the **Recadia** folder. **Service RED** shows rate,
+errors and duration per HTTP route and per consumer for the service picked in **Service**. They are
+read-only in Grafana: change the Go code and run `make dashboards`. Alerts and their runbooks are
+described in [Runbooks](../runbooks/index.md).

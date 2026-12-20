@@ -1,0 +1,86 @@
+name: observability
+
+# Alert rules (promtool, runbook lint, Sloth drift) and the RED dashboard
+# provisioned into the lite Grafana with real traffic from the template.
+on:
+  pull_request:
+    paths: &paths
+      - 'platform/alerts/**'
+      - 'platform/observability/**'
+      - 'platform/lite/**'
+      - 'platform/template/**'
+      - 'docs/runbooks/**'
+      - 'tools/alertlint/**'
+      - 'tools/cmd/alertlint/**'
+      - 'scripts/tools/install-promtool.sh'
+      - 'scripts/tools/install-sloth.sh'
+      - 'scripts/lib/**'
+      - 'scripts/evidence/m0-promtool.sh'
+      - 'scripts/evidence/m0-alert-lint.sh'
+      - 'scripts/evidence/m0-slo-generated.sh'
+      - 'scripts/evidence/m0-dashboard-provisioned.sh'
+      - 'Makefile'
+      - '.github/workflows/observability.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: observability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: Check, test and lint the rules
+        run: make alerts-check
+      - name: Evidence
+        run: |
+          make evidence AC=m0-promtool
+          make evidence AC=m0-alert-lint
+          make evidence AC=m0-slo-generated
+      - name: Evidence summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in .evidence/*.txt; do
+            { echo "### $(basename "$f" .txt)"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: Dashboard provisioned and showing the template's traffic
+        run: make evidence AC=m0-dashboard-provisioned
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f platform/lite/compose.yaml --env-file .env.example logs --tail 80 lgtm
+      - name: Stop and delete data
+        if: always()
+        run: make reset
+      - name: Evidence summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in .evidence/*.txt; do
+            { echo "### $(basename "$f" .txt)"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done

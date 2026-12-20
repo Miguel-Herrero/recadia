@@ -1,0 +1,52 @@
+rule_files:
+  - ../rules/template-slo.rules.yml
+evaluation_interval: 1m
+tests:
+  # 10% of requests fail for two hours: 20 times the 0.5% budget. It pages, and
+  # the slower windows open a ticket as well.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="template", http_response_status_code="200"}'
+        values: '0+54x120'
+      - series: 'http_server_request_duration_seconds_count{job="template", http_response_status_code="500"}'
+        values: '0+6x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TemplateHTTPAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels: {owner: platform, service: template, severity: page, sloth_id: template-http-availability, sloth_service: template, sloth_slo: http-availability, sloth_severity: page}
+            exp_annotations:
+              summary: The template is spending its 30-day error budget too fast.
+              title: (page) template http-availability SLO error budget burn rate is too fast.
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/slo-error-budget-burn/
+          - exp_labels: {owner: platform, service: template, severity: ticket, sloth_id: template-http-availability, sloth_service: template, sloth_slo: http-availability, sloth_severity: ticket}
+            exp_annotations:
+              summary: The template is spending its 30-day error budget too fast.
+              title: (ticket) template http-availability SLO error budget burn rate is too fast.
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/slo-error-budget-burn/
+
+  # Traffic with no server errors at all: the error ratio is a real 0, not empty.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="template", http_response_status_code="200"}'
+        values: '0+60x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="template"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{owner="platform", sloth_id="template-http-availability", sloth_service="template", sloth_slo="http-availability", sloth_window="5m"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TemplateHTTPAvailabilityBudgetBurn
+        exp_alerts: []
+
+  # No traffic at all: no ratio either, so nothing pretends the service is healthy.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="other"}'
+        values: '0+60x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="template"}
+        eval_time: 20m
+        exp_samples: []

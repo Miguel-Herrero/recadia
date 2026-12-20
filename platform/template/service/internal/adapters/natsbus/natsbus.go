@@ -11,6 +11,9 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/semconv/v1.45.0/messagingconv"
 
 	"github.com/Miguel-Herrero/recadia/platform/template/service/internal/domain"
 )
@@ -99,17 +102,29 @@ func Consume(ctx context.Context, s jetstream.Stream, cfg ConsumerConfig, h Hand
 	if err != nil {
 		return nil, fmt.Errorf("consumer %s: %w", cfg.Durable, err)
 	}
+	duration, err := messagingconv.NewProcessDuration(otel.Meter("natsbus"))
+	if err != nil {
+		return nil, fmt.Errorf("process duration metric: %w", err)
+	}
 	return c.Consume(func(msg jetstream.Msg) {
-		handle(ctx, msg, cfg, h, log)
+		start := time.Now()
+		outcome := handle(ctx, msg, cfg, h, log)
+		attrs := []attribute.KeyValue{duration.AttrDestinationName(cfg.Subject), duration.AttrConsumerGroupName(cfg.Durable)}
+		if outcome != "" {
+			attrs = append(attrs, duration.AttrErrorType(messagingconv.ErrorTypeAttr(outcome)))
+		}
+		duration.Record(ctx, time.Since(start).Seconds(), "process", messagingconv.SystemNameAttr("nats"), attrs...)
 	})
 }
 
-func handle(ctx context.Context, msg jetstream.Msg, cfg ConsumerConfig, h Handler, log *slog.Logger) {
+// handle processes one message and returns "" on success, or the error type
+// recorded in the processing metric.
+func handle(ctx context.Context, msg jetstream.Msg, cfg ConsumerConfig, h Handler, log *slog.Logger) string {
 	var env envelope
 	if err := json.Unmarshal(msg.Data(), &env); err != nil || env.ID == "" {
 		log.ErrorContext(ctx, "dropping malformed message", "subject", msg.Subject(), "error", err)
 		_ = msg.Term()
-		return
+		return "malformed"
 	}
 	e := domain.Event{ID: env.ID, Type: env.Type, AggregateID: env.AggregateID, OccurredAt: env.OccurredAt, Payload: env.Payload}
 	err := h(ctx, e)
@@ -117,12 +132,16 @@ func handle(ctx context.Context, msg jetstream.Msg, cfg ConsumerConfig, h Handle
 	case err == nil:
 		if err := msg.Ack(); err != nil {
 			log.WarnContext(ctx, "ack failed; the event will be redelivered", "event_id", e.ID, "error", err)
+			return "ack_failed"
 		}
+		return ""
 	case errors.Is(err, domain.ErrInvalid):
 		log.ErrorContext(ctx, "dropping event that can never succeed", "event_id", e.ID, "error", err)
 		_ = msg.Term()
+		return "invalid"
 	default:
 		log.WarnContext(ctx, "event failed; will retry", "event_id", e.ID, "error", err)
 		_ = msg.NakWithDelay(cfg.Backoff)
+		return "retry"
 	}
 }

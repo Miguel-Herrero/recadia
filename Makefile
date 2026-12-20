@@ -12,7 +12,7 @@ MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -p
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test test-short check evidence tools clean docs docs-build new-service migrate-lint
+.PHONY: help lint arch test test-short check evidence tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -67,6 +67,36 @@ migrate-lint: $(ATLAS) ## Validate and lint migrations on a throwaway MySQL (nee
 	@scripts/migrate-lint.sh $(ATLAS) $(BASE)
 
 check: lint arch test ## Everything the Go CI job runs
+
+PROMTOOL_VERSION := v3.17.0
+PROMTOOL := $(BIN)/promtool-$(PROMTOOL_VERSION)
+SLOTH_VERSION := v0.16.0
+SLOTH := $(BIN)/sloth-$(SLOTH_VERSION)
+SLO_SPEC := platform/alerts/slo/template.sloth.yml
+SLO_RULES := platform/alerts/rules/template-slo.rules.yml
+
+$(PROMTOOL):
+	@scripts/tools/install-promtool.sh $(PROMTOOL_VERSION) $(PROMTOOL)
+
+$(SLOTH):
+	@scripts/tools/install-sloth.sh $(SLOTH_VERSION) $(SLOTH)
+
+$(BIN)/alertlint: $(shell find tools/alertlint tools/cmd/alertlint -name '*.go') tools/go.mod
+	@go -C tools build -o $(BIN)/alertlint ./cmd/alertlint
+
+dashboards: ## Regenerate the Grafana dashboards from platform/observability
+	@go -C platform/observability run ./cmd/gen-dashboards grafana/dashboards
+
+alerts-generate: $(SLOTH) ## Regenerate SLO rules from their Sloth specs
+	@$(SLOTH) generate -i $(SLO_SPEC) -o $(SLO_RULES) 2>/dev/null
+
+alerts-check: $(PROMTOOL) $(SLOTH) $(BIN)/alertlint ## Check, test and lint alert rules; fail if generated SLO rules are stale
+	@$(PROMTOOL) check rules platform/alerts/rules/*.yml
+	@$(PROMTOOL) test rules platform/alerts/tests/*.test.yml
+	@$(BIN)/alertlint platform/alerts/rules/*.yml && echo "alertlint: every alert has a runbook page; no or vector(0)"
+	@tmp=$$(mktemp); $(SLOTH) generate -i $(SLO_SPEC) -o $$tmp 2>/dev/null; \
+	  diff -u $(SLO_RULES) $$tmp >/dev/null || { echo "$(SLO_RULES) is stale: run make alerts-generate"; rm $$tmp; exit 1; }; \
+	  rm $$tmp; echo "sloth: $(SLO_RULES) matches its spec"
 
 evidence: ## Run one evidence script: make evidence AC=<id>
 	@[[ -n "$(AC)" ]] || { echo "usage: make evidence AC=<id>"; exit 2; }

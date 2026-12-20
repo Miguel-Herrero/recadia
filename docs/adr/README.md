@@ -13,5 +13,6 @@
 | [0009](0009-agent-access-through-tools.md) | Agents access the system through scoped tools, never raw credentials | Accepted |
 | [0010](0010-local-object-storage.md) | SeaweedFS for local S3-compatible storage | Accepted |
 | [0011](0011-service-template-and-migration-lint.md) | A living service template, standalone modules, and Atlas community edition | Accepted |
+| [0012](0012-observability-as-code.md) | Dashboards, alerts and SLOs as code, checked in CI | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

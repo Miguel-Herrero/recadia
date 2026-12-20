@@ -1,0 +1,86 @@
+rule_files:
+  - ../rules/service-red.rules.yml
+evaluation_interval: 1m
+tests:
+  # 10% of requests fail for 30 minutes: the alert fires after its 10 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="orders", http_route="/v1/orders", http_response_status_code="200"}'
+        values: '0+540x30'
+      - series: 'http_server_request_duration_seconds_count{job="orders", http_route="/v1/orders", http_response_status_code="503"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: HTTPServerErrorRatioHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HTTPServerErrorRatioHigh
+        exp_alerts:
+          - exp_labels: {job: orders, severity: ticket}
+            exp_annotations:
+              summary: "orders: 10% of HTTP requests fail with a server error."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/http-server-errors/
+
+  # 1% errors stays below the threshold.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="orders", http_response_status_code="200"}'
+        values: '0+594x30'
+      - series: 'http_server_request_duration_seconds_count{job="orders", http_response_status_code="500"}'
+        values: '0+6x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HTTPServerErrorRatioHigh
+        exp_alerts: []
+
+  # Every request takes 2-5 s at 1 request/s: p99 is above 1 s.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_bucket{job="orders", le="1"}'
+        values: '0+0x30'
+      - series: 'http_server_request_duration_seconds_bucket{job="orders", le="5"}'
+        values: '0+60x30'
+      - series: 'http_server_request_duration_seconds_bucket{job="orders", le="+Inf"}'
+        values: '0+60x30'
+      - series: 'http_server_request_duration_seconds_count{job="orders"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HTTPLatencyHigh
+        exp_alerts:
+          - exp_labels: {job: orders, severity: ticket}
+            exp_annotations:
+              summary: "orders: 1% of HTTP requests take longer than 4.96s."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/http-latency/
+
+  # The same slow requests, but only one a minute: below the traffic guard.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_bucket{job="orders", le="1"}'
+        values: '0+0x30'
+      - series: 'http_server_request_duration_seconds_bucket{job="orders", le="+Inf"}'
+        values: '0+1x30'
+      - series: 'http_server_request_duration_seconds_count{job="orders"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HTTPLatencyHigh
+        exp_alerts: []
+
+  # A fifth of the events are retried: the consumer alert fires for that consumer only.
+  - interval: 1m
+    input_series:
+      - series: 'messaging_process_duration_seconds_count{job="orders", messaging_system_name="nats", messaging_destination_name="orders.item.created"}'
+        values: '0+48x30'
+      - series: 'messaging_process_duration_seconds_count{job="orders", messaging_system_name="nats", messaging_destination_name="orders.item.created", error_type="retry"}'
+        values: '0+12x30'
+      - series: 'messaging_process_duration_seconds_count{job="orders", messaging_system_name="asynq", messaging_destination_name="item:index"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ConsumerFailureRatioHigh
+        exp_alerts:
+          - exp_labels: {job: orders, messaging_system_name: nats, messaging_destination_name: orders.item.created, severity: ticket}
+            exp_annotations:
+              summary: "orders: 20% of orders.item.created fail (nats)."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/consumer-failures/

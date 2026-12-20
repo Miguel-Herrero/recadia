@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/semconv/v1.45.0/messagingconv"
 
 	"github.com/Miguel-Herrero/recadia/platform/template/service/internal/domain"
 )
@@ -69,7 +72,11 @@ type Indexer interface {
 
 // NewWorker returns an asynq server and the handler that runs the tasks.
 // Start it with srv.Start(mux) and stop it with srv.Shutdown().
-func NewWorker(redis asynq.RedisConnOpt, queue string, concurrency int, uc Indexer, log *slog.Logger) (*asynq.Server, *asynq.ServeMux) {
+func NewWorker(redis asynq.RedisConnOpt, queue string, concurrency int, uc Indexer, log *slog.Logger) (*asynq.Server, *asynq.ServeMux, error) {
+	duration, err := messagingconv.NewProcessDuration(otel.Meter("asynqtask"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("process duration metric: %w", err)
+	}
 	srv := asynq.NewServer(redis, asynq.Config{
 		Concurrency:     concurrency,
 		Queues:          map[string]int{queue: 1},
@@ -80,6 +87,7 @@ func NewWorker(redis asynq.RedisConnOpt, queue string, concurrency int, uc Index
 		}),
 	})
 	mux := asynq.NewServeMux()
+	mux.Use(measure(duration, queue))
 	mux.HandleFunc(TypeIndexItem, func(ctx context.Context, t *asynq.Task) error {
 		var p indexItemPayload
 		if err := json.Unmarshal(t.Payload(), &p); err != nil || p.ItemID == "" {
@@ -92,7 +100,28 @@ func NewWorker(redis asynq.RedisConnOpt, queue string, concurrency int, uc Index
 		}
 		return err
 	})
-	return srv, mux
+	return srv, mux, nil
+}
+
+// measure records how long each task took and, when it failed, whether asynq
+// will retry it.
+func measure(duration messagingconv.ProcessDuration, queue string) asynq.MiddlewareFunc {
+	return func(next asynq.Handler) asynq.Handler {
+		return asynq.HandlerFunc(func(ctx context.Context, t *asynq.Task) error {
+			start := time.Now()
+			err := next.ProcessTask(ctx, t)
+			attrs := []attribute.KeyValue{duration.AttrDestinationName(t.Type()), duration.AttrConsumerGroupName(queue)}
+			switch {
+			case err == nil:
+			case errors.Is(err, asynq.SkipRetry):
+				attrs = append(attrs, duration.AttrErrorType("skip_retry"))
+			default:
+				attrs = append(attrs, duration.AttrErrorType("retry"))
+			}
+			duration.Record(ctx, time.Since(start).Seconds(), "process", messagingconv.SystemNameAttr("asynq"), attrs...)
+			return err
+		})
+	}
 }
 
 type slogAdapter struct{ l *slog.Logger }

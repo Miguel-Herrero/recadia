@@ -51,6 +51,9 @@ source of truth (ADR 0007): follow it, and do not restate it here.
 - `make evidence AC=<id>`: run `scripts/evidence/<id>.sh`; output in `.evidence/<id>.txt`.
 - `make new-service NAME=<name>`: a new service from the template. Never start one from scratch.
 - `make migrate-lint`: lint migrations on a throwaway MySQL (needs Docker).
+- `make alerts-check`: promtool check and tests, the runbook lint and the Sloth drift check. Every
+  new alert needs a runbook in `docs/runbooks/` ([how to write one](docs/runbooks/template.md)).
+- `make alerts-generate` after changing an SLO spec; `make dashboards` after changing a dashboard.
 - `make up` / `make down` / `make reset`: the lite profile (docs/operations/local-platform.md).
 - `make help`: everything else.
 - A new Go module must be added to `go.work`. A new service gets `.go-arch-lint.yml` from

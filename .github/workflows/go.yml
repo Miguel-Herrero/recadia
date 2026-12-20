@@ -39,6 +39,7 @@ jobs:
               - 'platform/archlint/**'
               - 'platform/atlas/**'
               - 'platform/template/**'
+              - 'platform/observability/**'
               - '**/migrations/**'
               - 'scripts/**'
               - '.github/workflows/go.yml'

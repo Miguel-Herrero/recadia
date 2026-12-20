@@ -1,0 +1,8 @@
+# Fixture that must fail: an alert nobody can act on.
+groups:
+  - name: fixture
+    rules:
+      - alert: OrdersStuck
+        expr: sum(rate(http_server_request_duration_seconds_count{http_response_status_code="503"}[5m])) > 1
+        annotations:
+          summary: Orders are stuck.

@@ -1,0 +1,42 @@
+# Alerts on the RED metrics every service built from the template emits.
+# They aggregate by job (the OpenTelemetry service name), so they cover every
+# service without a copy per service. Each one links to its runbook in docs/.
+groups:
+  - name: service-red
+    rules:
+      - alert: HTTPServerErrorRatioHigh
+        expr: |
+          sum by (job) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum by (job) (rate(http_server_request_duration_seconds_count[5m]))
+          > 0.05
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of HTTP requests fail with a server error."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/http-server-errors/
+
+      # The traffic guard keeps a handful of slow requests at night from paging anyone.
+      - alert: HTTPLatencyHigh
+        expr: |
+          histogram_quantile(0.99, sum by (job, le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 1
+          and on (job)
+          sum by (job) (rate(http_server_request_duration_seconds_count[5m])) > 0.2
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: 1% of HTTP requests take longer than {{ $value | humanizeDuration }}."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/http-latency/
+
+      - alert: ConsumerFailureRatioHigh
+        expr: |
+          sum by (job, messaging_system_name, messaging_destination_name) (rate(messaging_process_duration_seconds_count{error_type!=""}[5m]))
+            / sum by (job, messaging_system_name, messaging_destination_name) (rate(messaging_process_duration_seconds_count[5m]))
+          > 0.1
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of {{ $labels.messaging_destination_name }} fail ({{ $labels.messaging_system_name }})."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/consumer-failures/

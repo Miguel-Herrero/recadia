@@ -16,7 +16,7 @@ on:
       - 'scripts/tools/install-sloth.sh'
       - 'scripts/lib/**'
       - 'scripts/service-list-check.sh'
-      - 'services/**'
+      - 'services/*/go.mod'
       - 'scripts/evidence/m0-promtool.sh'
       - 'scripts/evidence/m0-alert-lint.sh'
       - 'scripts/evidence/m0-slo-generated.sh'

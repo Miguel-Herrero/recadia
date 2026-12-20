@@ -13,8 +13,9 @@ something.
 ## What a run does
 
 1. **Kill switch first.** If `AGENTS_ENABLED` or `AGENT_<NAME>_ENABLED` is `false`, in the
-   environment or as a repository variable, the run stops before reading the issue (exit 3). If the
-   repository variable cannot be read, it does not start either.
+   environment or as a repository variable, the run stops before reading the issue (exit 3).
+   Neither place can override the other. If the repository variables cannot be read, it does not
+   start either: the `gh` token needs **Variables: read** on the repository.
 2. **Checks the issue** is open and that no open pull request already closes it.
 3. **Makes a worktree** in `.worktrees/` on a new branch `agent/<name>/issue-<n>-<run>` from the
    latest `main`. The caller's checkout is never touched.

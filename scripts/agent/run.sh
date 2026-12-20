@@ -27,19 +27,20 @@ die() { log "error: $*"; exit 1; }
 gh() { command "$gh_cmd" "$@"; }
 
 # 1. The kill switch comes before anything else: no worktree, no branch, no runner.
-switch_value() { # the environment wins; then the repository variable; unset means on
-  local name="$1" out
-  if [[ -n "${!name:-}" ]]; then echo "${!name}"; return; fi
-  if out="$(gh variable get "$name" 2>&1)"; then echo "$out"; return; fi
-  if grep -qi 'not found' <<<"$out"; then echo "unset"; return; fi
-  echo "unreadable"
-}
+# Either place can pause agents; neither can override the other. An unset
+# variable means on; one that cannot be read means off.
+lower() { tr '[:upper:]' '[:lower:]'; }
 for name in AGENTS_ENABLED "AGENT_${upper}_ENABLED"; do
-  value="$(switch_value "$name" | tr 'A-Z' 'a-z')"
-  case "$value" in
-    false) log "$name is false: agents are paused, nothing was done"; exit 3 ;;
-    unreadable) log "cannot read $name from the repository: not starting (fail closed)"; exit 3 ;;
-  esac
+  if [[ "$(lower <<<"${!name:-}")" == false ]]; then
+    log "$name is false in the environment: agents are paused, nothing was done"; exit 3
+  fi
+  if out="$(gh variable get "$name" 2>&1)"; then
+    if [[ "$(lower <<<"$out")" == false ]]; then
+      log "$name is false in the repository: agents are paused, nothing was done"; exit 3
+    fi
+  elif ! grep -qi 'not found' <<<"$out"; then
+    log "cannot read the repository variable $name ($out): not starting (fail closed)"; exit 3
+  fi
 done
 
 [[ -f "$contract" ]] || die "no contract: agents/$agent/agent.yaml"

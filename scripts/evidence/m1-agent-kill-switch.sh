@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AC: with AGENTS_ENABLED=false (repository variable or environment) the run
 # stops before doing anything. Also the per-agent switch, and a variable that
-# cannot be read (fail closed).
+# cannot be read (fail closed). Neither place can override the other.
 source scripts/agent/testdata/sandbox.sh
 check() { # check <case> then assert nothing happened
   local what="$1"
@@ -17,7 +17,8 @@ check() { # check <case> then assert nothing happened
 AGENTS_ENABLED=false check "environment AGENTS_ENABLED=false"
 GH_STUB_VAR_AGENTS_ENABLED=false check "repository variable AGENTS_ENABLED=false"
 GH_STUB_VAR_AGENT_BUILDER_ENABLED=FALSE check "repository variable AGENT_BUILDER_ENABLED=FALSE"
-GH_STUB_UNREADABLE=1 check "variables unreadable"
+AGENTS_ENABLED=true GH_STUB_VAR_AGENTS_ENABLED=false check "environment true does not override repository false"
+AGENTS_ENABLED=true GH_STUB_UNREADABLE=1 check "variables unreadable, even with the environment set to true"
 echo
 echo "control: with the switches unset the same run goes ahead"
 run_agent 101

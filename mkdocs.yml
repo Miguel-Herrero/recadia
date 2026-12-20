@@ -59,6 +59,7 @@ nav:
           - 0012 Observability as code: adr/0012-observability-as-code.md
           - 0013 Orders service: adr/0013-orders-service.md
           - 0014 Courier location service: adr/0014-courier-location-service.md
+          - 0015 Dispatch service: adr/0015-dispatch-service.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Maintainer token: operations/maintainer-token.md
@@ -71,6 +72,9 @@ nav:
       - HTTP latency: runbooks/http-latency.md
       - Consumer failures: runbooks/consumer-failures.md
       - Orders outbox, oldest entry too old: runbooks/orders-outbox-oldest-entry-too-old.md
+      - "Dispatch: order waiting too long for a courier": runbooks/dispatch-unassigned-order-too-old.md
+      - "Dispatch: first offers too slow": runbooks/dispatch-first-offer-budget-burn.md
+      - Dispatch outbox, oldest entry too old: runbooks/dispatch-outbox-oldest-entry-too-old.md
       - Service down: runbooks/service-down.md
       - SLO error budget burn: runbooks/slo-error-budget-burn.md
   - Reference:

@@ -1,0 +1,36 @@
+# SLO of dispatch: 99% of accepted orders are offered to a courier within 30 seconds
+# of the shop accepting them (docs/company/targets.md). Sloth turns it into recording
+# and multi-window burn-rate alert rules: make alerts-generate writes
+# platform/alerts/rules/dispatch-slo.rules.yml.
+version: prometheus/v1
+service: dispatch
+labels:
+  owner: logistics
+slos:
+  - name: first-offer-within-30s
+    objective: 99
+    description: "99% of accepted orders get their first offer to a courier within 30 s, over 30 days."
+    sli:
+      events:
+        # dispatch_first_offer_total is counted once per order, when its first offer is made
+        # or when 30 s pass without one: result="within" or result="late". An order with no
+        # courier nearby is counted late at 30 s, so it spends budget while it waits. With no
+        # late orders the first half is empty; "or (total * 0)" turns that into 0 only while
+        # orders are being counted, and never invents a healthy 0 when nothing is.
+        error_query: |
+          sum(rate(dispatch_first_offer_total{job="dispatch", result="late"}[{{.window}}]))
+            or sum(rate(dispatch_first_offer_total{job="dispatch"}[{{.window}}])) * 0
+        total_query: sum(rate(dispatch_first_offer_total{job="dispatch"}[{{.window}}]))
+    alerting:
+      name: DispatchFirstOfferBudgetBurn
+      labels:
+        service: dispatch
+      annotations:
+        summary: "Dispatch is spending its 30-day budget for first offers within 30 s too fast."
+        runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-first-offer-budget-burn/
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

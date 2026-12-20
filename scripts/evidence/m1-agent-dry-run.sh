@@ -56,9 +56,9 @@ git -C "$work" push --quiet origin dep/issue-100
 git -C "$work" switch --quiet main
 BASE=dep/issue-100 run_agent 101
 [[ "$status" -eq 0 ]] || { echo "$out"; fail "exit $status"; }
-stacked="$(git -C "$sandbox/origin.git" for-each-ref --sort=-creatordate --format='%(refname:short)' refs/heads/agent/builder/ | grep issue-101 | head -1)"
+stacked="$(sed -n 's/.*pr create --draft --base dep\/issue-100 --head \([^ ]*\).*/\1/p' "$GH_STUB_DIR/calls")"
+[[ -n "$stacked" ]] || fail "the PR does not target the base branch"
 git -C "$sandbox/origin.git" merge-base --is-ancestor "$dep_sha" "$stacked" || fail "the run did not start from the base branch"
-grep -q -- "pr create --draft --base dep/issue-100 --head $stacked" "$GH_STUB_DIR/calls" || fail "the PR does not target the base branch"
 echo "  ok: $stacked contains ${dep_sha:0:7} and $(grep -- "--base dep/issue-100" "$GH_STUB_DIR/calls" | cut -d' ' -f1-8)"
 PR=104 BASE=dep/issue-100 run_agent 104
 [[ "$status" -eq 2 ]] || { echo "$out"; fail "PR with BASE: exit $status, want 2"; }

@@ -92,6 +92,8 @@ func (m *memStore) PublishPending(ctx context.Context, limit int, publish func(c
 	return n, nil
 }
 
+func (m *memStore) OldestPendingAge(context.Context) (time.Duration, error) { return 0, nil }
+
 type seqIDs struct {
 	mu sync.Mutex
 	n  int

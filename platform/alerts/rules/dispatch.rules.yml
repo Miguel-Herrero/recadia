@@ -1,0 +1,32 @@
+# Alerts for dispatch beyond its first-offer SLO (dispatch-slo.rules.yml).
+groups:
+  - name: dispatch
+    rules:
+      # How long the oldest accepted order without a courier has waited, per city. One
+      # order waiting for ten minutes is a customer who will not get the delivery, even
+      # when the rest of dispatch looks healthy. The service reports 0 for a city that
+      # has had waiting orders and has none now, so no `or vector(0)` is needed. If the
+      # service stops reporting, this stays quiet and the service-down alert is the one
+      # that fires.
+      - alert: DispatchUnassignedOrderTooOld
+        expr: |
+          max by (city) (dispatch_unassigned_order_oldest_age_seconds{job="dispatch"}) > 600
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.city }}: the oldest accepted order still without a courier has waited {{ $value | humanizeDuration }}."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-unassigned-order-too-old/
+
+      # The changes dispatch announces (an offer was made, a courier was assigned) go out
+      # from an outbox, like those of orders. When announcing stops, couriers are never
+      # told about their offers.
+      - alert: DispatchOutboxOldestEntryTooOld
+        expr: |
+          max by (job) (dispatch_outbox_oldest_pending_age_seconds{job="dispatch"}) > 120
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }}: the oldest offer or assignment not yet announced has waited {{ $value | humanizeDuration }}."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-outbox-oldest-entry-too-old/

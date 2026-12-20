@@ -1,0 +1,86 @@
+rule_files:
+  - ../rules/dispatch-slo.rules.yml
+evaluation_interval: 1m
+tests:
+  # One order in five waits over 30 s for its first offer, for two hours: 20 times the 1%
+  # budget. It pages, and the slower windows open a ticket as well.
+  - interval: 1m
+    input_series:
+      - series: 'dispatch_first_offer_total{job="dispatch", result="within"}'
+        values: '0+48x120'
+      - series: 'dispatch_first_offer_total{job="dispatch", result="late"}'
+        values: '0+12x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: DispatchFirstOfferBudgetBurn
+        exp_alerts:
+          - exp_labels: {owner: logistics, service: dispatch, severity: page, sloth_id: dispatch-first-offer-within-30s, sloth_service: dispatch, sloth_slo: first-offer-within-30s, sloth_severity: page}
+            exp_annotations:
+              summary: Dispatch is spending its 30-day budget for first offers within 30 s too fast.
+              title: (page) dispatch first-offer-within-30s SLO error budget burn rate is too fast.
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-first-offer-budget-burn/
+          - exp_labels: {owner: logistics, service: dispatch, severity: ticket, sloth_id: dispatch-first-offer-within-30s, sloth_service: dispatch, sloth_slo: first-offer-within-30s, sloth_severity: ticket}
+            exp_annotations:
+              summary: Dispatch is spending its 30-day budget for first offers within 30 s too fast.
+              title: (ticket) dispatch first-offer-within-30s SLO error budget burn rate is too fast.
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-first-offer-budget-burn/
+
+  # No courier is nearby: every order is counted late at 30 s and none is ever within. The
+  # whole budget burns, so it pages.
+  - interval: 1m
+    input_series:
+      - series: 'dispatch_first_offer_total{job="dispatch", result="late"}'
+        values: '0+10x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DispatchFirstOfferBudgetBurn
+        exp_alerts:
+          - exp_labels: {owner: logistics, service: dispatch, severity: page, sloth_id: dispatch-first-offer-within-30s, sloth_service: dispatch, sloth_slo: first-offer-within-30s, sloth_severity: page}
+            exp_annotations:
+              summary: Dispatch is spending its 30-day budget for first offers within 30 s too fast.
+              title: (page) dispatch first-offer-within-30s SLO error budget burn rate is too fast.
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-first-offer-budget-burn/
+          - exp_labels: {owner: logistics, service: dispatch, severity: ticket, sloth_id: dispatch-first-offer-within-30s, sloth_service: dispatch, sloth_slo: first-offer-within-30s, sloth_severity: ticket}
+            exp_annotations:
+              summary: Dispatch is spending its 30-day budget for first offers within 30 s too fast.
+              title: (ticket) dispatch first-offer-within-30s SLO error budget burn rate is too fast.
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/dispatch-first-offer-budget-burn/
+
+  # Every order is offered in time and nothing is late: the error ratio is a real 0, not
+  # empty, and nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'dispatch_first_offer_total{job="dispatch", result="within"}'
+        values: '0+60x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="dispatch"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{owner="logistics", sloth_id="dispatch-first-offer-within-30s", sloth_service="dispatch", sloth_slo="first-offer-within-30s", sloth_window="5m"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DispatchFirstOfferBudgetBurn
+        exp_alerts: []
+
+  # One late order in a hundred is exactly the budget (burn rate 1): no page.
+  - interval: 1m
+    input_series:
+      - series: 'dispatch_first_offer_total{job="dispatch", result="within"}'
+        values: '0+99x180'
+      - series: 'dispatch_first_offer_total{job="dispatch", result="late"}'
+        values: '0+1x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DispatchFirstOfferBudgetBurn
+        exp_alerts: []
+
+  # No orders at all: no ratio either, so nothing pretends the service is healthy.
+  - interval: 1m
+    input_series:
+      - series: 'dispatch_first_offer_total{job="other", result="within"}'
+        values: '0+60x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="dispatch"}
+        eval_time: 20m
+        exp_samples: []

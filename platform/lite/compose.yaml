@@ -166,6 +166,36 @@ services:
       retries: 20
       start_period: 5s
 
+  # Offers each accepted order to a courier. Its own database (see platform/lite/migrate.sh): its
+  # outbox table would clash with the one of orders in the shared "recadia" database.
+  dispatch:
+    profiles: [services]
+    build: ../../services/dispatch
+    image: recadia-dispatch:lite
+    environment:
+      MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set in .env}@tcp(mysql:3306)/recadia_dispatch
+      NATS_URL: nats://nats:4222
+      COURIER_LOCATION_URL: http://courier-location:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      DRAIN_DELAY: 1s
+      SHUTDOWN_TIMEOUT: 8s
+    ports:
+      - "127.0.0.1:${DISPATCH_HTTP_PORT:-8082}:8080"
+      - "127.0.0.1:${DISPATCH_GRPC_PORT:-9092}:9090"
+    depends_on:
+      mysql: {condition: service_healthy}
+      nats: {condition: service_healthy}
+      lgtm: {condition: service_healthy}
+      courier-location: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
+
 volumes:
   mysql-data:
   redis-queue-data:

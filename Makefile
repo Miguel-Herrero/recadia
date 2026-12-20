@@ -76,8 +76,9 @@ PROMTOOL_VERSION := v3.17.0
 PROMTOOL := $(BIN)/promtool-$(PROMTOOL_VERSION)
 SLOTH_VERSION := v0.16.0
 SLOTH := $(BIN)/sloth-$(SLOTH_VERSION)
-SLO_SPEC := platform/alerts/slo/template.sloth.yml
-SLO_RULES := platform/alerts/rules/template-slo.rules.yml
+# Every platform/alerts/slo/<name>.sloth.yml generates platform/alerts/rules/<name>-slo.rules.yml.
+SLO_SPECS := $(wildcard platform/alerts/slo/*.sloth.yml)
+slo_rules = platform/alerts/rules/$(patsubst %.sloth.yml,%,$(notdir $(1)))-slo.rules.yml
 
 $(PROMTOOL):
 	@scripts/tools/install-promtool.sh $(PROMTOOL_VERSION) $(PROMTOOL)
@@ -92,16 +93,16 @@ dashboards: ## Regenerate the Grafana dashboards from platform/observability
 	@go -C platform/observability run ./cmd/gen-dashboards grafana/dashboards
 
 alerts-generate: $(SLOTH) ## Regenerate SLO rules from their Sloth specs
-	@$(SLOTH) generate -i $(SLO_SPEC) -o $(SLO_RULES) 2>/dev/null
+	@$(foreach s,$(SLO_SPECS),$(SLOTH) generate -i $(s) -o $(call slo_rules,$(s)) 2>/dev/null;)
 
 alerts-check: $(PROMTOOL) $(SLOTH) $(BIN)/alertlint ## Check, test and lint alert rules; fail if generated SLO rules are stale
 	@$(PROMTOOL) check rules platform/alerts/rules/*.yml
 	@$(PROMTOOL) test rules platform/alerts/tests/*.test.yml
 	@$(BIN)/alertlint platform/alerts/rules/*.yml && echo "alertlint: every alert has a runbook page; no or vector(0)"
 	@scripts/service-list-check.sh
-	@tmp=$$(mktemp); $(SLOTH) generate -i $(SLO_SPEC) -o $$tmp 2>/dev/null; \
-	  diff -u $(SLO_RULES) $$tmp >/dev/null || { echo "$(SLO_RULES) is stale: run make alerts-generate"; rm $$tmp; exit 1; }; \
-	  rm $$tmp; echo "sloth: $(SLO_RULES) matches its spec"
+	@$(foreach s,$(SLO_SPECS),tmp=$$(mktemp); $(SLOTH) generate -i $(s) -o $$tmp 2>/dev/null; \
+	  diff -u $(call slo_rules,$(s)) $$tmp >/dev/null || { echo "$(call slo_rules,$(s)) is stale: run make alerts-generate"; rm $$tmp; exit 1; }; \
+	  rm $$tmp; echo "sloth: $(call slo_rules,$(s)) matches its spec";)
 
 $(BIN)/agentcontract: $(shell find tools/agentcontract tools/cmd/agentcontract -name '*.go') tools/go.mod
 	@go -C tools build -o $(BIN)/agentcontract ./cmd/agentcontract

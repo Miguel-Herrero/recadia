@@ -32,7 +32,10 @@ git-ignored. Every port is bound to `127.0.0.1`.
 healthy and the migrations of every `services/*/migrations` are applied: today `orders`, on
 <http://127.0.0.1:8080> (`/readyz`), gRPC on 9090 (`ORDERS_HTTP_PORT`, `ORDERS_GRPC_PORT`), and
 `courier-location`, on <http://127.0.0.1:8081>, gRPC on 9091 (`COURIER_LOCATION_HTTP_PORT`,
-`COURIER_LOCATION_GRPC_PORT`).
+`COURIER_LOCATION_GRPC_PORT`), and `dispatch`, on <http://127.0.0.1:8082>, gRPC on 9092
+(`DISPATCH_HTTP_PORT`, `DISPATCH_GRPC_PORT`). Services share the database `recadia` unless one asks for
+its own with a `migrations/lite-database` file (`dispatch` does: its tables would clash with those of
+`orders`).
 Adding a service is one entry in `platform/lite/compose.yaml` (build context, environment, health
 check); its images are distroless, so the health check runs the binary (`/service healthcheck`).
 

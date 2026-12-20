@@ -7,6 +7,9 @@ make agent ISSUE=<n> RUNNER=<name>   # another harness (agents/runners/<name>.sh
 make agent ISSUE=<n> PR=<n>          # continue the agent's own open PR for that issue
 ```
 
+After a batch of runs, `make docker-clean` gives back the disk their builds took
+([Disk space](../operations/local-platform.md#disk-space)).
+
 With `PR`, the agent works on top of that pull request's branch. Its prompt adds the current
 description, the logs of the checks that failed on the last commit and the reviewers' comments,
 all marked as data. The runner pushes to the same branch and replaces the description; it

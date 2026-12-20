@@ -59,9 +59,16 @@ end
 return out
 `)
 
-// ARGV: cutoff in ms. Removes up to 1000 positions received before it and returns how many.
+// ARGV: cutoff in ms. Removes up to 1000 positions and returns how many: first
+// those received before the cutoff, then those with no receive time at all
+// (written before the receive-time index existed, so their age is unknown and
+// the one hour limit must still hold for them).
 var sweepScript = redis.NewScript(`
 local ids = redis.call('ZRANGEBYSCORE', KEYS[3], '-inf', '(' .. ARGV[1], 'LIMIT', 0, 1000)
+if #ids == 0 then
+  local orphans = redis.call('ZDIFF', 2, KEYS[2], KEYS[3])
+  for i = 1, math.min(#orphans, 1000) do ids[i] = orphans[i] end
+end
 if #ids > 0 then
   redis.call('ZREM', KEYS[1], unpack(ids))
   redis.call('ZREM', KEYS[2], unpack(ids))

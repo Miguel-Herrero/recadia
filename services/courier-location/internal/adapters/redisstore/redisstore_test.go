@@ -95,6 +95,26 @@ func TestNearbyIsNearestFirstWithinRadiusAndFresh(t *testing.T) {
 	}
 }
 
+func TestSweepDeletesPositionsWithNoReceiveTime(t *testing.T) {
+	s, rdb := newStore(t)
+	ctx := context.Background()
+	// A position written the old way: geo and recorded-at only.
+	rdb.GeoAdd(ctx, "{courier-location}:geo", &redis.GeoLocation{Name: "legacy", Longitude: -3.7, Latitude: 40.4})
+	rdb.ZAdd(ctx, "{courier-location}:seen", redis.Z{Score: float64(t0.UnixMilli()), Member: "legacy"})
+	if _, err := s.Put(ctx, []domain.Position{pos("fresh", 40.4, -3.7, t0)}, t0); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.Sweep(ctx, t0.Add(-time.Minute))
+	if err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	for _, k := range []string{"geo", "seen", "recv"} {
+		if c := rdb.ZCard(ctx, "{courier-location}:"+k).Val(); c != 1 {
+			t.Fatalf("%s holds %d, want 1 (only the fresh one)", k, c)
+		}
+	}
+}
+
 func TestSweepDeletesOldPositionsFromBothIndexes(t *testing.T) {
 	s, rdb := newStore(t)
 	ctx := context.Background()

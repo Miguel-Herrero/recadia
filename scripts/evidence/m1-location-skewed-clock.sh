@@ -53,6 +53,18 @@ echo "  deleted about $((20 + SECONDS - start)) s after it arrived"
 echo "  none of the three indexes holds it"
 
 echo
+echo "3b) a position written the old way, with no receive time, is deleted too:"
+cl_redis GEOADD '{courier-location}:geo' -3.7 40.4 legacy >/dev/null
+cl_redis ZADD '{courier-location}:seen' "$(( $(date +%s) * 1000 ))" legacy >/dev/null
+start=$SECONDS
+until [[ "$(cl_redis ZSCORE '{courier-location}:seen' legacy | tr -d '\r')" == "" ]]; do
+  (( SECONDS - start < 15 )) || { echo "  the position with no receive time was never swept"; exit 1; }
+  sleep 1
+done
+[[ "$(cl_redis GEOPOS '{courier-location}:geo' legacy | tr -d '\r')" == "" ]]
+echo "  swept within $((SECONDS - start)) s"
+
+echo
 echo "4) a late position with an older recorded_at never replaces a newer one:"
 r=$(record "$(batch "$(position ordered 40.4003 -3.7000 "$(iso_ago 10)")")")
 [[ "$(status_of "$r")" == 200 ]] || { echo "  record -> $r"; exit 1; }

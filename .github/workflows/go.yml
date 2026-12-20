@@ -68,6 +68,7 @@ jobs:
           make evidence AC=m0-lint-timeout-rule
           make evidence AC=m0-arch-lint
           make evidence AC=m0-migration-lint
+          make evidence AC=m1-migrate-hash
           make evidence AC=m0-evidence-selftest
       - name: Agent contracts and runner
         run: |

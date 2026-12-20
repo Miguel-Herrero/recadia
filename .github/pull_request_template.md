@@ -6,7 +6,7 @@ Closes #
 
 ## How it was verified
 
-<!-- Evidence commands run and their result. CI attaches the output. -->
+<!-- One `make evidence AC=<id>` per acceptance criterion, with its result. The evidence workflow runs every one listed here and posts the output in its job summary. -->
 
 ## Post-deploy prediction
 

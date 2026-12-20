@@ -1,0 +1,39 @@
+name: evidence
+
+# Runs every `make evidence AC=<id>` written in the pull request description and
+# posts each result and output in the job summary. Re-runs when the description
+# is edited. The description is untrusted text: it reaches the script only as
+# an environment variable, and only ids made of [a-z0-9-] are run.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read # evidence may read the repository's issues (m0-built-by-check)
+
+concurrency:
+  group: evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  listed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # some evidence compares with the base branch
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: Run the evidence listed in the description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/evidence/from-pr.sh
+      - name: Stop the lite profile if evidence started it
+        if: always()
+        run: docker compose -f platform/lite/compose.yaml --env-file .env.example down -v --remove-orphans >/dev/null 2>&1 || true

@@ -67,6 +67,7 @@ jobs:
           make evidence AC=m0-lint-timeout-rule
           make evidence AC=m0-arch-lint
           make evidence AC=m0-migration-lint
+          make evidence AC=m0-evidence-selftest
       - name: Service template
         run: |
           make evidence AC=m0-template-generate

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# evidence-runs-in: images
 # AC: the vulnerability gate passes our image and fails an image with fixable
 # critical vulnerabilities. Needs TARGET (the image this job built).
 set -euo pipefail

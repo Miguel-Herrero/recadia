@@ -2,7 +2,14 @@
 # AC: the docs build strictly, and a broken internal link makes the build fail.
 set -euo pipefail
 export NO_MKDOCS_2_WARNING=1
-mkdocs="${MKDOCS:-mkdocs}"
+# Use mkdocs from PATH if there is one (the docs workflow installs it),
+# otherwise the repository's pinned virtualenv.
+if command -v mkdocs >/dev/null; then
+  mkdocs="$(command -v mkdocs)"
+else
+  make --no-print-directory "$PWD/.venv-docs/bin/mkdocs" >/dev/null
+  mkdocs="$PWD/.venv-docs/bin/mkdocs"
+fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# evidence-runs-in: images
 # AC: a pull request builds the image for both platforms and scans it, but
 # cannot push: the build ran with push disabled and the job never logged in
 # to the registry, so a push would have been refused anyway.

@@ -1,6 +1,6 @@
 name: Incident
 description: Something broke in production (opened by people or by the triage agent).
-labels: ["type:incident"]
+labels: ["type:incident", "built-by:flow"]
 body:
   - type: textarea
     id: plain

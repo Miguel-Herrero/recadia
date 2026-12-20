@@ -14,13 +14,29 @@ work starts:
 ```
 
 `make evidence AC=<id>` runs `scripts/evidence/<id>.sh`, which prints what it checked and exits
-non-zero on failure. Its output is attached to the PR by CI.
+non-zero on failure. The output is kept in `.evidence/<id>.txt`, ending in `PASS` or `FAIL`, and
+`make` fails when the script fails.
+
+On a pull request, the `evidence` workflow runs every `make evidence AC=<id>` written in the
+description and posts each result and output in its job summary. It runs again when the
+description is edited. Listing evidence that does not exist fails the job.
+
+Some evidence needs a context only one workflow has, such as an image just pushed to the registry.
+Its script says so in its header, and the PR runner reports it as skipped:
+
+```bash
+#!/usr/bin/env bash
+# evidence-runs-in: images
+```
+
+`make evidence AC=m0-evidence-selftest` proves the runner itself: passing, failing, unknown and
+skipped evidence.
 
 ## How it grows
 
 | Milestone | What exists |
 |---|---|
-| M0 | Convention only: `scripts/evidence/`, the `make evidence` target, and CI attaching the output to the PR. The author runs it |
+| M0 | `scripts/evidence/`, the `make evidence` target, and the `evidence` workflow running what the PR lists. The author writes the evidence |
 | M2 | A **blind auditor** agent re-runs every evidence command in the ephemeral environment, without reading the implementer's claims, and answers PASS, FAIL or NOT-EVIDENCE |
 | M3 | Evidence can query the environment's Prometheus, Loki and Tempo, so behaviour under `city-sim` traffic counts as evidence |
 

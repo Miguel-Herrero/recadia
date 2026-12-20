@@ -1,0 +1,8 @@
+[
+  {"number": 1, "title": "Labelled by hand", "labels": [{"name": "built-by:hand"}, {"name": "epic:E0"}], "author": {"is_bot": false}},
+  {"number": 2, "title": "Labelled for the flow", "labels": [{"name": "built-by:flow"}], "author": {"is_bot": false}},
+  {"number": 3, "title": "Only an epic", "labels": [{"name": "epic:E1"}], "author": {"is_bot": false}},
+  {"number": 4, "title": "No labels at all", "labels": [], "author": {"is_bot": false}},
+  {"number": 6, "title": "Dependency Dashboard", "labels": [], "author": {"is_bot": true}},
+  {"number": 5, "title": "Flagged and since fixed", "labels": [{"name": "needs:built-by"}, {"name": "built-by:flow"}], "author": {"is_bot": false}}
+]

@@ -1,0 +1,24 @@
+# Hexagonal layering for Recadia Go services (docs/architecture/principles.md).
+# Copied into each service by `make new-service`; checked by `make arch`.
+version: 3
+workdir: .
+allow:
+  depOnAnyVendor: true
+excludeFiles:
+  - "^.*_test\\.go$"
+components:
+  cmd:      { in: cmd/** }
+  domain:   { in: internal/domain/** }
+  ports:    { in: internal/ports/** }
+  app:      { in: internal/app/** }
+  adapters: { in: internal/adapters/** }
+# domain is not listed under deps: it may depend on no other component.
+deps:
+  ports:
+    mayDependOn: [domain]
+  app:
+    mayDependOn: [domain, ports]
+  adapters:
+    mayDependOn: [domain, ports, app]
+  cmd:
+    mayDependOn: [domain, ports, app, adapters]

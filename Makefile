@@ -108,9 +108,9 @@ $(BIN)/agentcontract: $(shell find tools/agentcontract tools/cmd/agentcontract -
 agents-check: $(BIN)/agentcontract ## Check every agent contract in agents/
 	@$(BIN)/agentcontract check agents/*/agent.yaml && echo "agents: every contract is valid"
 
-agent: $(BIN)/agentcontract ## Run an agent on an issue: make agent ISSUE=<n> [AGENT=builder] [RUNNER=claude-code] [MODEL=<id>]
+agent: $(BIN)/agentcontract ## Run an agent on an issue: make agent ISSUE=<n> [PR=<n>] [AGENT=builder] [RUNNER=claude-code] [MODEL=<id>]
 	@[[ -n "$(ISSUE)" ]] || { echo "usage: make agent ISSUE=<n>"; exit 2; }
-	@AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"
+	@PR="$(PR)" AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"
 
 evidence-lint: ## Check the conventions of scripts/evidence (id, executable, # AC: comment)
 	@scripts/evidence-lint.sh

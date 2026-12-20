@@ -22,6 +22,15 @@ case "$mode" in
     echo hello >hello.txt && git add hello.txt && git commit --quiet -m "docs: add hello"
     final=$'## What and why\nAdds hello.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS\n\n## Post-deploy prediction\nNo runtime change.\n\n## Risk\nLow.' ;;
   stop) final="STOPPED: the issue does not say which city to use." ;;
+  continue)
+    if grep -q '^# Continue your pull request' "$PROMPT_FILE"; then
+      cp "$PROMPT_FILE" "$RUN_DIR/seen-prompt.md"
+      echo fixed >fix.txt && git add fix.txt && git commit --quiet -m "fix: cover the empty case"
+      final=$'## What and why\nSecond version.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS\n\n**Not verified:**\n- The alert never ran in a real Prometheus. → accepted\n- Old clients. → #12'
+    else
+      echo first >first.txt && git add first.txt && git commit --quiet -m "feat: first version"
+      final=$'## What and why\nFirst version.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS'
+    fi ;;
   attribution)
     echo hi >hi.txt && git add hi.txt && git commit --quiet -m $'docs: add hi\n\nCo-Authored-By: Some Model <model@example.invalid>'
     final="## What and why"$'\n'"Adds hi." ;;

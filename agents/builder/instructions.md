@@ -45,6 +45,11 @@ Stop, and say why, when:
 
 Do not guess around these. A clear stop is a good outcome.
 
+Never make an existing check pass by weakening it. An evidence script, test, lint rule or alert
+test that is not part of your issue fails because of your change: fix your change so it passes,
+and if you cannot, stop and say which check and why. Editing it to skip, loosen or exclude what
+you added is not a fix, even when the reason sounds right.
+
 ## Final message
 
 If you finished, write exactly these sections, in English:
@@ -61,7 +66,8 @@ One line per acceptance criterion: `make evidence AC=<id>` and its result.
   out although the Definition of Done asks for it. End each with where it goes:
   → ADR NNNN or → docs/<path>.md if you recorded it there as a known limit;
   → needs a decision: <the question>, otherwise. You cannot open issues; the reviewer turns
-  these into an issue (→ #123) or accepts them (→ accepted) before merging.
+  these into an issue (→ #123) or accepts them (→ accepted) before merging. Never write
+  → accepted yourself: accepting is the reviewer's call, and the runner turns it into a proposal.
 
 ## Post-deploy prediction
 What should move after deploy and what must not, or "No runtime change".

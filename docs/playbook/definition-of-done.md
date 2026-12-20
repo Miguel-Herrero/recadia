@@ -21,7 +21,8 @@ are what a reviewer, human or agent, looks for.
 - [ ] The PR description says what changed, why, how it was verified and its risk tier.
 - [ ] Anything not verified is listed under **Not verified**, and every item ends with where it
       goes: `→ #123` (an issue tracks it), `→ ADR 0013` or `→ docs/<path>.md` (a recorded limit),
-      or `→ accepted` (the reviewer accepts it as it is). A PR is not merged with an item that
+      or `→ accepted` (the reviewer accepts it as it is; whoever did the work only proposes it, and
+      the runner rewrites an agent's `→ accepted` into a proposal). A PR is not merged with an item that
       goes nowhere; `scripts/not-verified-check.sh` checks it on every PR (shadow mode for now).
 
 ## When the change touches…

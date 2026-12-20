@@ -12,6 +12,14 @@ case "$1 $2" in
     if [[ -n "${!var:-}" ]]; then echo "${!var}"; else echo "variable $3 was not found" >&2; exit 1; fi ;;
   "issue view") cat "$here/issues/$3.json" ;;
   "pr list") echo "${GH_STUB_OPEN_PR:-}" ;;
+  "pr view")
+    jq -n --arg head "$GH_STUB_PR_HEAD" --argjson n "$3" '{number: $n, state: "OPEN", headRefName: $head,
+      url: "https://example.invalid/pull/\($n)", body: "## What and why\nFirst version.",
+      comments: [{author: {login: "reviewer"}, body: "Please also cover the empty case."},
+                 {author: {login: "runner"}, body: "**Agent run** `x`"}]}' ;;
+  "run list") echo "${GH_STUB_FAILED_RUN:-}" ;;
+  "run view") printf 'dashboard\tCheck\t2026-01-01T00:00:00Z   Oldest unpublished outbox entry: 0 series (no series)\ndashboard\tCheck\t2026-01-01T00:00:01Z FAIL: m0-dashboard-provisioned (exit 1)\n' ;;
+  "pr edit") cp "$(body_file "$@")" "$GH_STUB_DIR/pr-edit-body.md" ;;
   "pr create")
     cp "$(body_file "$@")" "$GH_STUB_DIR/pr-body.md"
     echo "https://example.invalid/pull/900" ;;

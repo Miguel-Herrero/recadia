@@ -15,7 +15,8 @@ something.
 1. **Kill switch first.** If `AGENTS_ENABLED` or `AGENT_<NAME>_ENABLED` is `false`, in the
    environment or as a repository variable, the run stops before reading the issue (exit 3).
    Neither place can override the other. If the repository variables cannot be read, it does not
-   start either: the `gh` token needs **Variables: read** on the repository.
+   start either: the `gh` token needs **Variables: read** on the repository ([all the token's
+   permissions](../operations/maintainer-token.md)).
 2. **Checks the issue** is open and that no open pull request already closes it.
 3. **Makes a worktree** in `.worktrees/` on a new branch `agent/<name>/issue-<n>-<run>` from the
    latest `main`. The caller's checkout is never touched.

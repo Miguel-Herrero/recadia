@@ -1,0 +1,31 @@
+# A service that has stopped completely sends nothing, so every alert that looks at
+# its errors, latency or queues goes quiet instead of firing. This one looks for the
+# silence itself.
+#
+# "Expected to run" cannot come from the metrics (a service that never started would
+# not be noticed), so it is the list below: one recording rule per service, with the
+# owning team. Add a line here when a service is created (make new-service reminds you;
+# the m1-service-down-alert evidence fails if a directory in services/ is missing).
+groups:
+  - name: expected-services
+    rules:
+      - record: recadia:service_expected:info
+        expr: vector(1)
+        labels: {job: orders, team: logistics}
+
+  - name: service-down
+    rules:
+      # target_info is sent by every OpenTelemetry-instrumented service from its first
+      # report, without waiting for traffic. No sample for 3 minutes means the service
+      # is not reporting. `unless` keeps the expected list as the base, so a service
+      # that never started also fires.
+      - alert: ServiceDown
+        expr: |
+          recadia:service_expected:info
+            unless on (job)
+          count by (job) (count_over_time(target_info[3m]))
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }}: no metrics received for 3 minutes; the service is expected to be running."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/

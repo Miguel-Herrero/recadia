@@ -16,11 +16,16 @@ echo "  one alert, target_info over 3m, summary names the job"
 
 echo
 echo "2) every service in services/ is in the expected list (it cannot come from the metrics):"
-for d in services/*/; do
-  s=$(basename "$d")
-  grep -qE "labels: \{job: $s," "$rules" || { echo "  $s is missing from $rules"; exit 1; }
-  echo "  $s listed"
-done
+scripts/service-list-check.sh "$rules"
+# the check must fail for a service that is not listed
+tmpd=$(mktemp -d)
+trap 'rm -rf "$tmpd"' EXIT
+sed '/job: orders,/d' "$rules" >"$tmpd/r.yml"
+if scripts/service-list-check.sh "$tmpd/r.yml" >/dev/null 2>&1; then
+  echo "  the check passes with orders removed from the list: it proves nothing"
+  exit 1
+fi
+echo "  and it fails when a service is removed from the list"
 
 echo
 echo "3) it links to a runbook that exists in docs/runbooks:"
@@ -44,7 +49,7 @@ echo "  expectations that fire: $firing; that stay quiet: $quiet"
 echo
 echo "5) the tests fail when the rule is wrong (window widened to 10m):"
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp" "$tmpd"' EXIT
 mkdir "$tmp/rules" "$tmp/tests"
 sed 's/target_info\[3m\]/target_info[10m]/' "$rules" >"$tmp/rules/service-down.rules.yml"
 cp "$tests" "$tmp/tests/service-down.test.yml"

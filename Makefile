@@ -98,6 +98,7 @@ alerts-check: $(PROMTOOL) $(SLOTH) $(BIN)/alertlint ## Check, test and lint aler
 	@$(PROMTOOL) check rules platform/alerts/rules/*.yml
 	@$(PROMTOOL) test rules platform/alerts/tests/*.test.yml
 	@$(BIN)/alertlint platform/alerts/rules/*.yml && echo "alertlint: every alert has a runbook page; no or vector(0)"
+	@scripts/service-list-check.sh
 	@tmp=$$(mktemp); $(SLOTH) generate -i $(SLO_SPEC) -o $$tmp 2>/dev/null; \
 	  diff -u $(SLO_RULES) $$tmp >/dev/null || { echo "$(SLO_RULES) is stale: run make alerts-generate"; rm $$tmp; exit 1; }; \
 	  rm $$tmp; echo "sloth: $(SLO_RULES) matches its spec"

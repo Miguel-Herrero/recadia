@@ -16,7 +16,7 @@ echo "2) Grafana lists it:"
 for _ in $(seq 1 30); do curl -sf "$grafana/api/dashboards/uid/$uid" -o /dev/null && break; sleep 1; done
 curl -sf "$grafana/api/search?tag=recadia" | python3 -c '
 import json,sys
-for d in json.load(sys.stdin): print(f"  {d[\"title\"]}  uid={d[\"uid\"]}  folder={d.get(\"folderTitle\",\"-\")}  url={d[\"url\"]}")'
+for d in json.load(sys.stdin): print("  " + d["title"], "uid=" + d["uid"], "folder=" + d.get("folderTitle", "-"), "url=" + d["url"])'
 curl -sf "$grafana/api/dashboards/uid/$uid" >"${TMPDIR:-/tmp}/dash.json"
 python3 -c '
 import json,sys

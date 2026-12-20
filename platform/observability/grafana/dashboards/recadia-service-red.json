@@ -323,7 +323,7 @@
     {
       "type": "row",
       "collapsed": false,
-      "title": "Outbox (services that publish events from an outbox; today: orders)",
+      "title": "Outbox (services that publish events from an outbox)",
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -341,7 +341,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (job) (orders_outbox_oldest_pending_age_seconds{job=\"$job\"})",
+          "expr": "max by (job) ({job=\"$job\", __name__=~\".+_outbox_oldest_pending_age_seconds\"})",
           "legendFormat": "{{job}}"
         }
       ],

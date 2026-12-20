@@ -33,7 +33,7 @@ func TestOutboxAgePanelSitsWithTheREDPanels(t *testing.T) {
 	for _, q := range dashboards.REDQueries() {
 		if q.Panel == "Oldest unpublished outbox entry" {
 			found = true
-			if !strings.Contains(q.Expr, `orders_outbox_oldest_pending_age_seconds{job="$job"}`) {
+			if !strings.Contains(q.Expr, `{job="$job", __name__=~".+_outbox_oldest_pending_age_seconds"}`) {
 				t.Errorf("wrong metric or scope: %s", q.Expr)
 			}
 		}
@@ -45,7 +45,9 @@ func TestOutboxAgePanelSitsWithTheREDPanels(t *testing.T) {
 
 func TestQueriesAreScopedToTheSelectedService(t *testing.T) {
 	for _, q := range dashboards.REDQueries() {
-		if n := len(metricSelector.FindAllString(q.Expr, -1)); n != strings.Count(q.Expr, `{job="$job"`) {
+		// A selector is a metric name followed by {, or a {job, __name__=~ regex} one.
+		n := len(metricSelector.FindAllString(q.Expr, -1)) + strings.Count(q.Expr, `{job="$job", __name__=~`)
+		if n != strings.Count(q.Expr, `{job="$job"`) {
 			t.Errorf("%s: every selector must filter on job=\"$job\": %s", q.Panel, q.Expr)
 		}
 		if strings.Contains(q.Expr, "vector(0)") {

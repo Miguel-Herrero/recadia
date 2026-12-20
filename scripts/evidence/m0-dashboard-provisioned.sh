@@ -59,10 +59,8 @@ import json, sys, urllib.parse, urllib.request
 prom, path = sys.argv[1], sys.argv[2]
 d = json.load(open(path))["dashboard"]
 failed = False
-row = ""
 for p in d["panels"]:
     if p["type"] == "row":
-        row = p["title"]
         print(f"  [{p['title']}]")
         continue
     for t in p["targets"]:
@@ -72,11 +70,7 @@ for p in d["panels"]:
         series = ", ".join(" ".join(v for k, v in sorted(r["metric"].items())) for r in result) or "no series"
         print(f"    {p['title']}: {len(result)} series ({series})")
         # With traffic every panel has data; ratios read 0 when nothing failed.
-        # The template has no outbox; the Outbox row is proven against orders
-        # by m1-orders-outbox-age-metric.
-        if not result and row.startswith("Outbox"):
-            print("      (no data expected: the template has no outbox; see m1-orders-outbox-age-metric)")
-        elif not result:
+        if not result:
             print("      ^ expected data: the template had traffic")
             failed = True
 sys.exit(1 if failed else 0)

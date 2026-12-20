@@ -120,6 +120,19 @@ func (s *Store) PublishPending(ctx context.Context, limit int, publish func(cont
 	return published, err
 }
 
+// OldestPendingAge is how long the oldest unpublished event has been waiting,
+// or 0 when there is none. It reads, never locks, so it does not compete with the relay.
+func (s *Store) OldestPendingAge(ctx context.Context) (time.Duration, error) {
+	var oldest sql.NullTime
+	if err := s.db.QueryRowContext(ctx, `SELECT MIN(occurred_at) FROM outbox WHERE published_at IS NULL`).Scan(&oldest); err != nil {
+		return 0, fmt.Errorf("select oldest pending event: %w", err)
+	}
+	if !oldest.Valid {
+		return 0, nil
+	}
+	return max(0, s.now().Sub(oldest.Time)), nil
+}
+
 func pendingEvents(ctx context.Context, tx *sql.Tx, limit int) ([]domain.Event, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, event_type, aggregate_id, payload, occurred_at FROM outbox

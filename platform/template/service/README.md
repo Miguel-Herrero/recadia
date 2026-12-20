@@ -15,7 +15,7 @@ generated. `Item` is a placeholder: replace it with the service's own domain.
 | `adapters/natsbus/` | JetStream publisher (deduplicated by event ID) and a durable consumer that retries, or drops what can never succeed |
 | `adapters/provider/` | Outbound HTTP: timeout, permanent/transient errors, backoff with jitter, `Retry-After`, retry budget, and a fake |
 | `adapters/httpapi/`, `grpcapi/` | HTTP API, liveness and readiness, gRPC health; both instrumented with OpenTelemetry |
-| `adapters/telemetry/` | Traces and metrics over OTLP; JSON logs carrying `trace_id` |
+| `adapters/telemetry/` | Traces and metrics over OTLP, including the age of the oldest unpublished outbox event (`<service>_outbox_oldest_pending_age_seconds`; each service brings its own alert); JSON logs carrying `trace_id` |
 | `migrations/` | Atlas versioned migrations, linted in CI (`make migrate-lint`) |
 
 ## Run it against the lite profile

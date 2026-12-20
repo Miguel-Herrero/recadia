@@ -4,6 +4,7 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/Miguel-Herrero/recadia/platform/template/service/internal/domain"
 )
@@ -23,6 +24,9 @@ type Outbox interface {
 	// and marks as published those for which it returned nil. It returns how many
 	// were published. Concurrent callers never get the same event.
 	PublishPending(ctx context.Context, limit int, publish func(context.Context, domain.Event) error) (int, error)
+	// OldestPendingAge is how long the oldest unpublished event has been waiting,
+	// or 0 when there is none.
+	OldestPendingAge(ctx context.Context) (time.Duration, error)
 }
 
 // EventPublisher publishes an event to the event bus. Publishing the same

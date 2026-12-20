@@ -18,6 +18,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel"
 
 	"github.com/Miguel-Herrero/recadia/platform/template/service/internal/adapters/asynqtask"
 	"github.com/Miguel-Herrero/recadia/platform/template/service/internal/adapters/grpcapi"
@@ -147,6 +148,9 @@ func run() error {
 	}()
 	if err := worker.Start(mux); err != nil {
 		return fmt.Errorf("task worker: %w", err)
+	}
+	if err := telemetry.RegisterOutboxAge(otel.Meter(serviceName), serviceName, log, store.OldestPendingAge); err != nil {
+		return err
 	}
 	relay := &app.Relay{Outbox: store, Publisher: natsbus.NewPublisher(js, subjectPrefix), BatchSize: 100, Interval: time.Second, Log: log}
 	relayCtx, stopRelay := context.WithCancel(context.WithoutCancel(ctx))

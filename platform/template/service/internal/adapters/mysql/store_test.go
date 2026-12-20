@@ -35,6 +35,39 @@ func newItem(t *testing.T, id, eventID string) (domain.Item, domain.Event) {
 	return item, e
 }
 
+func TestOldestPendingAge(t *testing.T) {
+	store := newStore(t)
+	ctx := context.Background()
+
+	if age, err := store.OldestPendingAge(ctx); err != nil || age != 0 {
+		t.Fatalf("empty outbox: age %v, err %v; want 0", age, err)
+	}
+
+	// An item created three minutes ago, whose event nobody has published.
+	item, err := domain.NewItem("00000000-0000-0000-0000-0000000000a1", "Bread", "bakery", time.Now().Add(-3*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := domain.NewItemCreated("10000000-0000-0000-0000-0000000000a1", item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Create(ctx, item, e); err != nil {
+		t.Fatal(err)
+	}
+	if age, err := store.OldestPendingAge(ctx); err != nil || age < 3*time.Minute || age > 4*time.Minute {
+		t.Fatalf("one event waiting: age %v, err %v; want about 3m", age, err)
+	}
+
+	// Once it is published the age goes back to 0.
+	if n, err := store.PublishPending(ctx, 10, func(context.Context, domain.Event) error { return nil }); err != nil || n != 1 {
+		t.Fatalf("published %d, err %v", n, err)
+	}
+	if age, err := store.OldestPendingAge(ctx); err != nil || age != 0 {
+		t.Fatalf("after publishing: age %v, err %v; want 0", age, err)
+	}
+}
+
 func TestStore(t *testing.T) {
 	store := newStore(t)
 	ctx := context.Background()

@@ -16,9 +16,12 @@ CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "$(cat "$PROMPT_FILE")" \
   --strict-mcp-config \
   --permission-mode dontAsk \
   --max-budget-usd "$MAX_USD" \
-  --output-format json \
+  --output-format stream-json --verbose \
   --no-session-persistence \
-  >"$RUN_DIR/claude.json" 2>"$RUN_DIR/claude.stderr" || status=$?
+  >"$RUN_DIR/transcript.jsonl" 2>"$RUN_DIR/claude.stderr" || status=$?
+# The whole transcript stays in the run directory, so every claim in the agent's
+# final message can be checked against the commands it actually ran.
+jq -c 'select(.type == "result")' "$RUN_DIR/transcript.jsonl" | tail -1 >"$RUN_DIR/claude.json"
 jq --arg version "$version" '{
   harness: "claude-code", harness_version: $version,
   models_used: (.modelUsage // {} | keys),

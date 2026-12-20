@@ -25,9 +25,11 @@ something.
    agent's final message, plus `Closes #<n>` and any evidence line from the issue the agent left
    out. If the agent stopped (`STOPPED:`), made no commit, ran out of budget or put AI attribution
    in a commit, it comments on the issue instead (exit 4) and keeps the worktree for inspection.
-6. **Keeps a record** in `.agent-runs/<run>/record.json` (model requested and used, harness and
-   version, base commit, start and end, outcome, commits, cost, tokens, turns) and posts it on the
-   pull request or the issue.
+6. **Keeps a record** in `.agent-runs/<run>/`:
+   - `record.json`: model requested and used, harness and version, base commit, start and end,
+     outcome, commits, cost, tokens and turns. It is also posted on the pull request or the issue;
+   - `transcript.jsonl`: every tool call and its result, to check the agent's claims against what
+     it actually ran.
 
 ## Contracts
 

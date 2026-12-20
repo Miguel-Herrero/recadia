@@ -12,7 +12,7 @@ MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -p
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test test-short check evidence tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check
+.PHONY: help lint arch test test-short check evidence tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agents-check
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -97,6 +97,16 @@ alerts-check: $(PROMTOOL) $(SLOTH) $(BIN)/alertlint ## Check, test and lint aler
 	@tmp=$$(mktemp); $(SLOTH) generate -i $(SLO_SPEC) -o $$tmp 2>/dev/null; \
 	  diff -u $(SLO_RULES) $$tmp >/dev/null || { echo "$(SLO_RULES) is stale: run make alerts-generate"; rm $$tmp; exit 1; }; \
 	  rm $$tmp; echo "sloth: $(SLO_RULES) matches its spec"
+
+$(BIN)/agentcontract: $(shell find tools/agentcontract tools/cmd/agentcontract -name '*.go') tools/go.mod
+	@go -C tools build -o $(BIN)/agentcontract ./cmd/agentcontract
+
+agents-check: $(BIN)/agentcontract ## Check every agent contract in agents/
+	@$(BIN)/agentcontract check agents/*/agent.yaml && echo "agents: every contract is valid"
+
+agent: $(BIN)/agentcontract ## Run an agent on an issue: make agent ISSUE=<n> [AGENT=builder] [RUNNER=claude-code] [MODEL=<id>]
+	@[[ -n "$(ISSUE)" ]] || { echo "usage: make agent ISSUE=<n>"; exit 2; }
+	@AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"
 
 evidence: ## Run one evidence script: make evidence AC=<id>
 	@[[ -n "$(AC)" ]] || { echo "usage: make evidence AC=<id>"; exit 2; }

@@ -49,6 +49,8 @@ source of truth (ADR 0007): follow it, and do not restate it here.
 - `make check`: lint (pinned golangci-lint + `httptimeout`), architecture (go-arch-lint) and tests,
   for every module in `go.work`. Run it before every push.
 - `make evidence AC=<id>`: run `scripts/evidence/<id>.sh`; output in `.evidence/<id>.txt`.
+- `make agent ISSUE=<n>`: run the builder agent on an issue ([how](docs/playbook/agents.md)).
+- `make agents-check`: validate every agent contract in `agents/`.
 - `make new-service NAME=<name>`: a new service from the template. Never start one from scratch.
 - `make migrate-lint`: lint migrations on a throwaway MySQL (needs Docker).
 - `make alerts-check`: promtool check and tests, the runbook lint and the Sloth drift check. Every

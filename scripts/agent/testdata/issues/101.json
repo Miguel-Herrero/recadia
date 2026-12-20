@@ -1,0 +1,7 @@
+{
+  "number": 101,
+  "title": "Fixture issue 101 (finish)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/101",
+  "body": "### In plain words\nA fixture for the runner evidence.\n\nfake-mode: finish\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n- [ ] Two.\n      Evidence: `make evidence AC=fixture-two`\n"
+}

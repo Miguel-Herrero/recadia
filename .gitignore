@@ -28,3 +28,7 @@ site/
 
 # Python virtualenvs (docs tooling)
 .venv*/
+
+# Agent runs and their worktrees
+.agent-runs/
+.worktrees/

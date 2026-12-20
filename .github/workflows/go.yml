@@ -42,6 +42,7 @@ jobs:
               - 'platform/observability/**'
               - '**/migrations/**'
               - 'scripts/**'
+              - 'agents/**'
               - '.github/workflows/go.yml'
 
   # Skipped (which counts as passing) when no Go-related file changed.
@@ -68,6 +69,13 @@ jobs:
           make evidence AC=m0-arch-lint
           make evidence AC=m0-migration-lint
           make evidence AC=m0-evidence-selftest
+      - name: Agent contracts and runner
+        run: |
+          make evidence AC=m1-builder-contract
+          make evidence AC=m1-agent-dry-run
+          make evidence AC=m1-agent-run-record
+          make evidence AC=m1-agent-kill-switch
+          make evidence AC=m1-agent-permissions
       - name: Service template
         run: |
           make evidence AC=m0-template-generate

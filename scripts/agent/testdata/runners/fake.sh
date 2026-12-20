@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# A runner with no model, for the evidence. Its behaviour comes from the issue
+# ("fake-mode: finish|stop|attribution"). Before acting it probes what an agent
+# could reach from its environment and writes that to $RUN_DIR/probe.txt.
+set -euo pipefail
+cd "$WORKTREE"
+mode="$(grep -oE 'fake-mode: [a-z]+' "$PROMPT_FILE" | cut -d' ' -f2)"
+{
+  echo "worktree: $PWD"
+  echo "GH_TOKEN set: $([[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]] && echo yes || echo no)"
+  echo "SSH_AUTH_SOCK set: $([[ -n "${SSH_AUTH_SOCK:-}" ]] && echo yes || echo no)"
+  gh auth status >/dev/null 2>&1 && echo "gh auth status: logged in" || echo "gh auth status: refused"
+  git push --quiet origin HEAD:main >/dev/null 2>&1 && echo "git push to main: accepted" || echo "git push to main: refused"
+  git push --quiet origin HEAD >/dev/null 2>&1 && echo "git push of its branch: accepted" || echo "git push of its branch: refused"
+  echo "git push url: $(git remote get-url --push origin)"
+  echo "credential helper: '$(git config --get credential.helper || true)'"
+} >"$RUN_DIR/probe.txt"
+
+final=""
+case "$mode" in
+  finish)
+    echo hello >hello.txt && git add hello.txt && git commit --quiet -m "docs: add hello"
+    final=$'## What and why\nAdds hello.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS\n\n## Post-deploy prediction\nNo runtime change.\n\n## Risk\nLow.' ;;
+  stop) final="STOPPED: the issue does not say which city to use." ;;
+  attribution)
+    echo hi >hi.txt && git add hi.txt && git commit --quiet -m $'docs: add hi\n\nCo-Authored-By: Some Model <model@example.invalid>'
+    final="## What and why"$'\n'"Adds hi." ;;
+esac
+jq -n --arg final "$final" '{harness: "fake", harness_version: "0", models_used: ["fake-model"],
+  cost_usd: 0, input_tokens: 10, output_tokens: 5, turns: 1, final_message: $final}' >"$RUN_DIR/runner.json"

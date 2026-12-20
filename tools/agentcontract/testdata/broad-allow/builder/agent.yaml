@@ -1,0 +1,80 @@
+# The builder's contract. It says nothing about any one harness: each runner in
+# agents/runners/ translates it. Checked by `make agents-check`.
+name: builder
+description: Turns one issue into one draft pull request, with evidence for every acceptance criterion.
+instructions: instructions.md
+
+trigger:
+  labels: [agent:build]
+
+model:
+  default: claude-sonnet-5-5
+
+budget:
+  max_usd: 15
+  max_minutes: 90
+
+tools:
+  # Inside its own worktree only.
+  files: [read, edit, write]
+  shell:
+    allow:
+      - make
+      - go
+      - gofmt
+      - docker
+      - git
+      - git diff
+      - git log
+      - git show
+      - git add
+      - git commit
+      - git mv
+      - git rm
+      - git restore
+      - cd
+      - pwd
+      - ls
+      - cat
+      - head
+      - tail
+      - wc
+      - grep
+      - find
+      - sed
+      - awk
+      - sort
+      - uniq
+      - diff
+      - mkdir
+      - cp
+      - mv
+      - rm
+      - touch
+      - chmod
+      - echo
+      - printf
+      - test
+      - jq
+    deny:
+      - git push
+      - git remote
+      - git config
+      - gh
+      - curl
+      - wget
+      - ssh
+      - sudo
+      - security
+
+# The runner pushes the branch and opens the pull request. The agent never holds a
+# GitHub credential.
+github: none
+
+cannot:
+  - merge a pull request
+  - push to any branch
+  - add or remove labels
+  - comment on issues or pull requests
+  - deploy
+  - read credentials

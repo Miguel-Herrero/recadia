@@ -4,7 +4,14 @@
 make agent ISSUE=<n>                 # the builder, on Claude Code, with its default model
 make agent ISSUE=<n> MODEL=<id>      # another model for this run
 make agent ISSUE=<n> RUNNER=<name>   # another harness (agents/runners/<name>.sh)
+make agent ISSUE=<n> PR=<n>          # continue the agent's own open PR for that issue
 ```
+
+With `PR`, the agent works on top of that pull request's branch. Its prompt adds the current
+description, the logs of the checks that failed on the last commit and the reviewers' comments,
+all marked as data. The runner pushes to the same branch and replaces the description; it
+refuses a pull request that is not the agent's own for that issue. This is how a `built-by:flow`
+pull request stays flow when CI or a reviewer finds something.
 
 The agent gets the issue, the repository and its own instructions, and nothing from the
 conversation in which the issue was planned. That is what makes a `built-by:flow` result mean

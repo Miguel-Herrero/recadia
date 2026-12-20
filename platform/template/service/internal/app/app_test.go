@@ -55,6 +55,8 @@ func (m *memStore) Get(_ context.Context, id domain.ItemID) (domain.Item, error)
 	return it, nil
 }
 
+func (m *memStore) OldestPendingAge(context.Context) (time.Duration, error) { return 0, nil }
+
 func (m *memStore) PublishPending(ctx context.Context, limit int, publish func(context.Context, domain.Event) error) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

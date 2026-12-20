@@ -28,6 +28,11 @@ Published on NATS JetStream (stream `ORDERS`) once per transition, JSON, subject
 `dropoff` and `state`; a cancellation adds `reason` and `with_cost`. Consumers deduplicate by the
 event id (the envelope's `id`).
 
+The age of the oldest event still waiting in the outbox is the gauge
+`orders_outbox_oldest_pending_age_seconds` (0 when none waits). The alert
+`OrdersOutboxOldestEntryTooOld` fires when it stays over 2 minutes for 2 minutes
+([runbook](../../docs/runbooks/orders-outbox-oldest-entry-too-old.md)).
+
 | Where | What it shows |
 |---|---|
 | `cmd/orders/` | Config from the environment, wiring, graceful shutdown (drain, then stop outside in) |

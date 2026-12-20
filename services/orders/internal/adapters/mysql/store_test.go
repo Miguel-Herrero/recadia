@@ -129,6 +129,42 @@ func TestRelayDyingBetweenPublishAndMarkStillAnnouncesOnce(t *testing.T) {
 	}
 }
 
+func TestOldestPendingAge(t *testing.T) {
+	store := newStore(t)
+	ctx := context.Background()
+
+	if age, err := store.OldestPendingAge(ctx); err != nil || age != 0 {
+		t.Fatalf("empty outbox: age %v, err %v; want 0", age, err)
+	}
+
+	// An order placed three minutes ago, whose event nobody has published.
+	o, err := domain.NewOrder(domain.OrderID(uuid("a", 900)), domain.NewOrderInput{
+		ShopID: "shop", CustomerID: "cust", City: "madrid",
+		Pickup: domain.Coordinates{Lat: 40.4168, Lng: -3.7038}, Dropoff: domain.Coordinates{Lat: 40.43, Lng: -3.68},
+	}, time.Now().Add(-3*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := domain.NewOrderEvent(uuid("b", 900), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Create(ctx, "age-1", o, e); err != nil {
+		t.Fatal(err)
+	}
+	if age, err := store.OldestPendingAge(ctx); err != nil || age < 3*time.Minute || age > 4*time.Minute {
+		t.Fatalf("one event waiting: age %v, err %v; want about 3m", age, err)
+	}
+
+	// Once it is published the age goes back to 0.
+	if n, err := store.PublishPending(ctx, 10, func(context.Context, domain.Event) error { return nil }); err != nil || n != 1 {
+		t.Fatalf("published %d, err %v", n, err)
+	}
+	if age, err := store.OldestPendingAge(ctx); err != nil || age != 0 {
+		t.Fatalf("after publishing: age %v, err %v; want 0", age, err)
+	}
+}
+
 func TestStore(t *testing.T) {
 	store := newStore(t)
 	ctx := context.Background()

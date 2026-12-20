@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
 
 	"github.com/Miguel-Herrero/recadia/services/orders/internal/adapters/grpcapi"
 	"github.com/Miguel-Herrero/recadia/services/orders/internal/adapters/httpapi"
@@ -111,6 +112,9 @@ func run() error {
 			serveErr <- fmt.Errorf("gRPC server: %w", err)
 		}
 	}()
+	if err := telemetry.RegisterOutboxAge(otel.Meter(serviceName), log, store.OldestPendingAge); err != nil {
+		return err
+	}
 	relay := &app.Relay{Outbox: store, Publisher: natsbus.NewPublisher(js), BatchSize: 100, Interval: cfg.RelayInterval, Log: log}
 	relayCtx, stopRelay := context.WithCancel(context.WithoutCancel(ctx))
 	relayDone := make(chan struct{})

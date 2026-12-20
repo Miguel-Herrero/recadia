@@ -30,8 +30,10 @@ already provides the outbox and the publisher.
   and `with_cost`; cancelling after pickup requires a reason and sets `with_cost`.
 - **Idempotent placement.** `POST /v1/orders` requires an `Idempotency-Key`. It is a unique column;
   a second request with the same key, even concurrent, gets the stored order (`200` instead of
-  `201`) and stores and announces nothing. The request body of a replay is not compared with the
-  first one.
+  `201`) and stores and announces nothing. The replay is compared with the first request (shop,
+  customer, city, pickup, dropoff, after trimming): a different one gets `422` naming the conflict,
+  and stores nothing. The comparison reads the stored order's fields, so it needs no extra column
+  and covers orders created before it existed.
 - **What the service does not have.** No task queue, no Redis and no outbound provider: the template
   parts that existed only for the `Item` example were removed rather than left as dead code. There
   is no event consumer yet; the first service that needs one copies it from the template.

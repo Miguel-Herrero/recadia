@@ -168,6 +168,29 @@ func TestPlaceOrderIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestPlaceOrderRefusesAKeyReusedForADifferentRequest(t *testing.T) {
+	store := newMemStore()
+	svc := newService(t, store)
+	ctx := context.Background()
+	if _, _, err := svc.PlaceOrder(ctx, "key-1", input()); err != nil {
+		t.Fatal(err)
+	}
+	other := input()
+	other.Dropoff.Lat = 41
+	if _, created, err := svc.PlaceOrder(ctx, "key-1", other); !errors.Is(err, domain.ErrIdempotencyConflict) || created {
+		t.Fatalf("created=%v err=%v, want ErrIdempotencyConflict", created, err)
+	}
+	if len(store.orders) != 1 || len(store.outbox) != 1 {
+		t.Errorf("stored %d orders and %d events, want 1 and 1", len(store.orders), len(store.outbox))
+	}
+	// A replay that differs only in whitespace is the same request.
+	spaced := input()
+	spaced.City = " madrid "
+	if _, _, err := svc.PlaceOrder(ctx, "key-1", spaced); err != nil {
+		t.Errorf("same request with padding: %v", err)
+	}
+}
+
 func TestPlaceOrderRejectsInvalidInput(t *testing.T) {
 	store := newMemStore()
 	svc := newService(t, store)

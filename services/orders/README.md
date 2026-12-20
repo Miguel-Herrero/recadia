@@ -13,7 +13,7 @@ placed → accepted → preparing → picked_up → delivered
 
 | Request | |
 |---|---|
-| `POST /v1/orders` with `Idempotency-Key` | Body: `shop_id`, `customer_id`, `city`, `pickup` and `dropoff` as `{lat, lng}`. `201` and the order; the same key again returns the same order with `200` |
+| `POST /v1/orders` with `Idempotency-Key` | Body: `shop_id`, `customer_id`, `city`, `pickup` and `dropoff` as `{lat, lng}`. `201` and the order; the same key and body again returns the same order with `200`; the same key with a different body is `422` and stores nothing |
 | `GET /v1/orders/{id}` | The order, or `404` |
 | `POST /v1/orders/{id}/transitions` | Body: `{"to": "<state>", "reason": "..."}`. `200` and the order; `409` when the move is not allowed (the order is unchanged); `400` for an unknown state or a missing reason; `404` |
 

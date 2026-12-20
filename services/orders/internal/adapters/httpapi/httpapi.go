@@ -215,6 +215,8 @@ func (a api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidTransition):
 		writeJSON(w, http.StatusConflict, errorBody(err.Error()))
+	case errors.Is(err, domain.ErrIdempotencyConflict):
+		writeJSON(w, http.StatusUnprocessableEntity, errorBody(err.Error()))
 	case errors.Is(err, domain.ErrInvalid):
 		writeJSON(w, http.StatusBadRequest, errorBody(err.Error()))
 	case errors.Is(err, domain.ErrNotFound):

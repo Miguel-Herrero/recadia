@@ -1,0 +1,16 @@
+{
+  "name": "evening-smoke",
+  "description": "Half an hour of a quiet evening in one city at 1/20 scale, played in about 90 seconds: enough orders to see every stage of an order's life and its counts in the metrics.",
+  "city": "madrid",
+  "seed": 7,
+  "duration": "30m",
+  "scale": 0.05,
+  "speed": 20,
+  "demand": [
+    {"at": "0s",  "level": 0.6},
+    {"at": "30m", "level": 0.8}
+  ],
+  "checks": {
+    "min_orders": 20
+  }
+}

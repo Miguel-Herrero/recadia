@@ -55,7 +55,13 @@ One or two sentences.
 
 ## How it was verified
 One line per acceptance criterion: `make evidence AC=<id>` and its result.
-State anything you could not verify.
+
+**Not verified:**
+- One bullet per thing you could not verify, decided without the issue saying so, or left
+  out although the Definition of Done asks for it. End each with where it goes:
+  → ADR NNNN or → docs/<path>.md if you recorded it there as a known limit;
+  → needs a decision: <the question>, otherwise. You cannot open issues; the reviewer turns
+  these into an issue (→ #123) or accepts them (→ accepted) before merging.
 
 ## Post-deploy prediction
 What should move after deploy and what must not, or "No runtime change".

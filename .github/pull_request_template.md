@@ -8,6 +8,8 @@ Closes #
 
 <!-- One `make evidence AC=<id>` per acceptance criterion, with its result. The evidence workflow runs every one listed here and posts the output in its job summary. -->
 
+<!-- Anything not verified goes under **Not verified:**, one bullet each, ending with where it goes: → #123, → ADR 0013, → docs/<path>.md or → accepted (the reviewer's call). -->
+
 ## Post-deploy prediction
 
 <!-- Runtime changes only: what should move after deploy, what must not. Otherwise: "No runtime change". -->

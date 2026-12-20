@@ -2,6 +2,7 @@
 # AC: a run works in a fresh worktree from main, never the caller's checkout,
 # and opens a draft PR that closes the issue, carries the issue's evidence lines
 # and has no AI attribution; a run that stops comments on the issue instead.
+# With BASE, a run starts from that branch and its draft PR targets it.
 # Uses a throwaway repository, a gh stub and a runner with no model.
 source scripts/agent/testdata/sandbox.sh
 fail() { echo "  FAILED: $*"; exit 1; }
@@ -45,3 +46,21 @@ run_agent 103
 grep -q 'carries AI attribution' "$GH_STUB_DIR/issue-comment.md" || fail "attribution was not caught"
 [[ "$(git -C "$sandbox/origin.git" for-each-ref refs/heads/agent/builder/ | grep -c issue-103 || true)" -eq 0 ]] || fail "it was pushed"
 echo "  ok: exit 4, nothing pushed: $(head -1 "$GH_STUB_DIR/issue-comment.md")"
+
+echo
+echo "4) with BASE, the run stacks on an unmerged branch (fixture issue 101):"
+git -C "$work" switch --quiet -c dep/issue-100
+git -C "$work" commit --quiet --allow-empty -m "feat: the dependency"
+dep_sha="$(git -C "$work" rev-parse HEAD)"
+git -C "$work" push --quiet origin dep/issue-100
+git -C "$work" switch --quiet main
+BASE=dep/issue-100 run_agent 101
+[[ "$status" -eq 0 ]] || { echo "$out"; fail "exit $status"; }
+stacked="$(git -C "$sandbox/origin.git" for-each-ref --sort=-creatordate --format='%(refname:short)' refs/heads/agent/builder/ | grep issue-101 | head -1)"
+git -C "$sandbox/origin.git" merge-base --is-ancestor "$dep_sha" "$stacked" || fail "the run did not start from the base branch"
+grep -q -- "pr create --draft --base dep/issue-100 --head $stacked" "$GH_STUB_DIR/calls" || fail "the PR does not target the base branch"
+echo "  ok: $stacked contains ${dep_sha:0:7} and $(grep -- "--base dep/issue-100" "$GH_STUB_DIR/calls" | cut -d' ' -f1-8)"
+PR=104 BASE=dep/issue-100 run_agent 104
+[[ "$status" -eq 2 ]] || { echo "$out"; fail "PR with BASE: exit $status, want 2"; }
+echo "  ok: BASE with PR is refused (exit 2): $out"
+

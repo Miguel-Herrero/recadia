@@ -76,6 +76,7 @@ func TestAPI(t *testing.T) {
 	}{
 		{"create", &fakeOrders{created: true}, http.MethodPost, "/v1/orders", newOrderBody, http.StatusCreated},
 		{"create replayed key", &fakeOrders{}, http.MethodPost, "/v1/orders", newOrderBody, http.StatusOK},
+		{"create key reused for another request", &fakeOrders{err: fmt.Errorf("x: %w", domain.ErrIdempotencyConflict)}, http.MethodPost, "/v1/orders", newOrderBody, http.StatusUnprocessableEntity},
 		{"create bad JSON", &fakeOrders{}, http.MethodPost, "/v1/orders", `{`, http.StatusBadRequest},
 		{"create unknown field", &fakeOrders{}, http.MethodPost, "/v1/orders", `{"state":"delivered"}`, http.StatusBadRequest},
 		{"create invalid", &fakeOrders{err: domain.ErrInvalid}, http.MethodPost, "/v1/orders", newOrderBody, http.StatusBadRequest},

@@ -17,6 +17,8 @@ var (
 	ErrInvalid = errors.New("invalid")
 	// ErrNotFound marks a lookup with no result.
 	ErrNotFound = errors.New("not found")
+	// ErrIdempotencyConflict marks an idempotency key reused for a different request.
+	ErrIdempotencyConflict = errors.New("idempotency key reused with a different request")
 	// ErrInvalidTransition marks a move the life of an order does not allow.
 	ErrInvalidTransition = errors.New("invalid transition")
 )
@@ -128,6 +130,13 @@ func NewOrder(id OrderID, in NewOrderInput, now time.Time) (Order, error) {
 		ID: id, ShopID: shop, CustomerID: customer, Pickup: in.Pickup, Dropoff: in.Dropoff,
 		City: city, State: Placed, CreatedAt: at, UpdatedAt: at,
 	}, nil
+}
+
+// SameRequest reports whether o was placed with the same request as other:
+// the fields a caller supplies, not the ones the service assigns or changes later.
+func (o Order) SameRequest(other Order) bool {
+	return o.ShopID == other.ShopID && o.CustomerID == other.CustomerID && o.City == other.City &&
+		o.Pickup == other.Pickup && o.Dropoff == other.Dropoff
 }
 
 // Transition returns the order moved to state to. It returns ErrInvalidTransition,

@@ -41,8 +41,9 @@ func New(d Deps) (*Service, error) {
 }
 
 // PlaceOrder stores a new order and records its placed event. Placing again with
-// the same idempotency key returns the first order and stores nothing; created
-// tells the two cases apart.
+// the same idempotency key and the same request returns the first order and stores
+// nothing; created tells the two cases apart. The same key with a different request
+// returns domain.ErrIdempotencyConflict and stores nothing.
 func (s *Service) PlaceOrder(ctx context.Context, idempotencyKey string, in domain.NewOrderInput) (order domain.Order, created bool, err error) {
 	key := strings.TrimSpace(idempotencyKey)
 	if key == "" || len(key) > maxIdempotencyKeyLength {
@@ -59,6 +60,12 @@ func (s *Service) PlaceOrder(ctx context.Context, idempotencyKey string, in doma
 	stored, created, err := s.d.Orders.Create(ctx, key, order, event)
 	if err != nil {
 		return domain.Order{}, false, fmt.Errorf("place order: %w", err)
+	}
+	if !created && !stored.SameRequest(order) {
+		// The store kept nothing. Returning the first order would hand the caller
+		// something it did not ask for.
+		return domain.Order{}, false, fmt.Errorf("%w: Idempotency-Key %q was used for order %s with different data",
+			domain.ErrIdempotencyConflict, key, stored.ID)
 	}
 	return stored, created, nil
 }

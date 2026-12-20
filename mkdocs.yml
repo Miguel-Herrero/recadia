@@ -59,6 +59,7 @@ nav:
           - 0012 Observability as code: adr/0012-observability-as-code.md
   - Operations:
       - Repository rules: operations/repository-rules.md
+      - Maintainer token: operations/maintainer-token.md
       - Local platform: operations/local-platform.md
       - Container images: operations/container-images.md
   - Runbooks:

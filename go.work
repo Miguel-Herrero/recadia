@@ -3,5 +3,6 @@ go 1.27.5
 use (
 	./platform/template/service
 	./services/courier-location
+	./services/dispatch
 	./services/orders
 )

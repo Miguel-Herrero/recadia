@@ -16,11 +16,12 @@ import (
 var t0 = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 
 type fakeStore struct {
-	latest map[domain.CourierID]domain.Position
-	err    error
+	latest   map[domain.CourierID]domain.Position
+	received map[domain.CourierID]time.Time
+	err      error
 }
 
-func (f *fakeStore) Put(_ context.Context, ps []domain.Position) ([]bool, error) {
+func (f *fakeStore) Put(_ context.Context, ps []domain.Position, receivedAt time.Time) ([]bool, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -30,6 +31,7 @@ func (f *fakeStore) Put(_ context.Context, ps []domain.Position) ([]bool, error)
 			continue
 		}
 		f.latest[p.CourierID] = p
+		f.received[p.CourierID] = receivedAt
 		out[i] = true
 	}
 	return out, nil
@@ -37,8 +39,8 @@ func (f *fakeStore) Put(_ context.Context, ps []domain.Position) ([]bool, error)
 
 func (f *fakeStore) Nearby(_ context.Context, q domain.Query, newerThan time.Time) ([]domain.Nearby, error) {
 	var out []domain.Nearby
-	for _, p := range f.latest {
-		if p.RecordedAt.Before(newerThan) {
+	for id, p := range f.latest {
+		if f.received[id].Before(newerThan) {
 			continue
 		}
 		// Distance in degrees is enough for a fake: only the order matters.
@@ -76,7 +78,7 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{store: &fakeStore{latest: map[domain.CourierID]domain.Position{}}, pub: &fakePublisher{}, m: &fakeMetrics{}, logs: &bytes.Buffer{}, now: t0}
+	r := &rig{store: &fakeStore{latest: map[domain.CourierID]domain.Position{}, received: map[domain.CourierID]time.Time{}}, pub: &fakePublisher{}, m: &fakeMetrics{}, logs: &bytes.Buffer{}, now: t0}
 	svc, err := app.New(app.Deps{
 		Store: r.store, Publisher: r.pub, Metrics: r.m, Now: func() time.Time { return r.now },
 		Log: slog.New(slog.NewJSONHandler(r.logs, nil)),
@@ -155,22 +157,48 @@ func TestInvalidBatchStoresNothing(t *testing.T) {
 	}
 }
 
-func TestNearbyIsNearestFirstAndIgnoresPositionsOlderThan30Seconds(t *testing.T) {
+func TestVisibilityFollowsTheServicesClockNotThePhones(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	q := domain.Query{Center: domain.Point{Lat: 40.4, Lng: -3.7}, RadiusMeters: 1000, Limit: 10}
+	// A phone whose clock is 2 minutes slow.
+	if _, err := r.svc.Record(ctx, []app.PositionInput{in("slow", 40.4, -3.7, t0.Add(-2*time.Minute))}); err != nil {
+		t.Fatal(err)
+	}
+	r.now = t0.Add(29 * time.Second)
+	if got, err := r.svc.Nearby(ctx, q); err != nil || len(got) != 1 {
+		t.Fatalf("a slow phone just heard from is not visible: got=%v err=%v", got, err)
+	}
+	r.now = t0.Add(31 * time.Second)
+	if got, err := r.svc.Nearby(ctx, q); err != nil || len(got) != 0 {
+		t.Fatalf("a courier silent for 31 s is still visible: got=%v err=%v", got, err)
+	}
+	// An older recorded_at arriving later never replaces a newer one, even though it is received later.
+	if _, err := r.svc.Record(ctx, []app.PositionInput{in("c", 40.4, -3.7, t0.Add(31*time.Second))}); err != nil {
+		t.Fatal(err)
+	}
+	r.now = t0.Add(40 * time.Second)
+	res, err := r.svc.Record(ctx, []app.PositionInput{in("c", 41, -4, t0.Add(20*time.Second))})
+	if err != nil || res.Stale != 1 || r.store.latest["c"].Point.Lat != 40.4 || !r.store.received["c"].Equal(t0.Add(31*time.Second)) {
+		t.Fatalf("res=%+v err=%v latest=%+v", res, err, r.store.latest["c"])
+	}
+}
+
+func TestNearbyIsNearestFirstAndIgnoresPositionsReceivedOver30SecondsAgo(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
 	_, err := r.svc.Record(ctx, []app.PositionInput{
 		in("third", 40.402, -3.70, t0), in("first", 40.400, -3.70, t0), in("second", 40.401, -3.70, t0),
-		in("old", 40.4001, -3.70, t0.Add(-29*time.Second)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.now = t0.Add(31 * time.Second) // "old" is 60 s old now, the others 31 s: all stale
+	r.now = t0.Add(31 * time.Second) // all received 31 s ago: stale
 	got, err := r.svc.Nearby(ctx, domain.Query{Center: domain.Point{Lat: 40.4, Lng: -3.7}, RadiusMeters: 1000, Limit: 10})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("got=%v err=%v", got, err)
 	}
-	r.now = t0.Add(29 * time.Second) // "old" is 58 s old: excluded; the rest 29 s: included
+	r.now = t0.Add(29 * time.Second) // received 29 s ago: included
 	got, err = r.svc.Nearby(ctx, domain.Query{Center: domain.Point{Lat: 40.4, Lng: -3.7}, RadiusMeters: 1000, Limit: 10})
 	if err != nil {
 		t.Fatal(err)

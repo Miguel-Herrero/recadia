@@ -15,8 +15,9 @@ import (
 var ErrInvalid = errors.New("invalid")
 
 const (
-	// FreshFor is how old a courier's last position may be and still count as
-	// "where the courier is now".
+	// FreshFor is how long ago the service may have received a courier's last
+	// position (on the service's clock, not the phone's) for it to still count
+	// as "where the courier is now".
 	FreshFor = 30 * time.Second
 	// MaxClockSkew is how far in the future a courier's clock may be.
 	MaxClockSkew = 5 * time.Second

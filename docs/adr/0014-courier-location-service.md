@@ -21,15 +21,17 @@ second at the simulated scale) and has to answer within seconds, and forget.
   acceptable and wanted here, because a lost position is replaced by the next one within seconds,
   and a persisted position is a retention problem. MySQL would add writes of 112 rows a second that
   must then be deleted.
-- **Newest wins by the phone's clock.** `recorded_at` decides: a position that is not strictly newer
-  than the stored one changes nothing, so retries, reordering and a phone that sends its backlog
-  late cannot move a courier backwards. The same value decides freshness (under 30 s counts) and
-  deletion. A phone more than 5 s ahead of the service is rejected, so a wrong clock cannot pin a
-  courier's position as "newest" for hours. A phone whose clock runs behind looks stale sooner;
-  that is safe for privacy and visible in `courier_location_position_age_seconds`.
+- **Newest wins by the phone's clock; visibility and deletion by the service's.** `recorded_at`
+  decides only which of two positions is newer: one that is not strictly newer than the stored one
+  changes nothing, so retries, reordering and a phone that sends its backlog late cannot move a
+  courier backwards. When the service received a position decides freshness (under 30 s counts) and
+  deletion, kept in a second sorted set, so a phone whose clock runs behind (issue #48) stays
+  visible while it reports. A phone more than 5 s ahead of the service is rejected, so a wrong clock
+  cannot pin a courier's position as "newest" for hours. A wrong clock is visible in
+  `courier_location_position_age_seconds`.
 - **Disappears after 30 s, deleted within an hour.** Freshness is a filter at query time, so it is
-  exact. Deletion is a sweeper every minute that removes positions recorded more than 30 minutes ago
-  from both indexes. The service refuses to start when retention plus the sweep interval exceeds one
+  exact. Deletion is a sweeper every minute that removes positions received more than 30 minutes ago
+  from all three indexes. The service refuses to start when retention plus the sweep interval exceeds one
   hour, so the limit is configuration that cannot be set wrong.
 - **Events: best effort, short-lived, in memory.** Every position that becomes a courier's latest is
   published for the live city view (`courier-location.position.recorded.v1`). This is a deliberate

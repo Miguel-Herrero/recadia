@@ -40,6 +40,7 @@ nav:
       - Definition of Done: playbook/definition-of-done.md
       - Risk tiers: playbook/risk-tiers.md
       - Evidence: playbook/evidence.md
+      - Running an agent: playbook/agents.md
   - Architecture:
       - Principles: architecture/principles.md
       - Decisions (ADRs):

@@ -1,16 +1,18 @@
 # Agents
 
 Each agent is a contract, independent of the model or harness that runs it
-([ADR 0003](../docs/adr/0003-model-agnostic-agents.md)). Agents are defined in milestone M2.
+([ADR 0003](../docs/adr/0003-model-agnostic-agents.md)). How to run one and what stops it:
+[Running an agent](../docs/playbook/agents.md).
 
 ```
 agents/<name>/
+  agent.yaml        trigger, allowed tools, permissions, default model, budget (checked by make agents-check)
   instructions.md   what it does; links to docs/ instead of copying them
-  agent.yaml        trigger (labels/events), allowed tools, permissions, default model, budget
-  evals/            cases and expected outcomes; re-run on any change here (always risk:high)
+  evals/            cases and expected outcomes; re-run on any change here (always risk:high), from M2
+agents/runners/     one adapter per harness
 ```
 
-Planned agents: `builder`, `reviewer-<concern>` (shadow first), `auditor` (blind evidence re-run),
-`triage`, `fixer` and `learner`.
+Agents today: `builder`. Planned: `reviewer-<concern>` (shadow first), `auditor` (blind evidence
+re-run), `triage`, `fixer` and `learner`.
 
 Every run records `model` and `harness`. No agent output carries AI attribution.

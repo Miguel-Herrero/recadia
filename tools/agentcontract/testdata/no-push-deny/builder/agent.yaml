@@ -56,6 +56,13 @@ tools:
       - printf
       - test
       - jq
+      - tr
+      - cut
+      - xargs
+      - basename
+      - dirname
+      - mktemp
+      - shellcheck
     deny:
       - git remote
       - git config

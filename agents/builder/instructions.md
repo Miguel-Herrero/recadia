@@ -11,6 +11,14 @@ below these instructions. You work alone: nobody answers questions during the ru
   credential. When you finish, the runner pushes your branch and opens a draft pull request with
   your final message as its description.
 
+## How to work
+
+- Create and change files with your file tools, never through the shell: output redirection
+  (`> file`, `cat <<EOF > file`) may be refused.
+- Run one command per shell call, and make executable with `chmod +x`.
+- A refused call is outside your permissions. Find an allowed way to do the same thing; stop only
+  when there is none.
+
 ## What to do
 
 1. Read `AGENTS.md` and the documents it lists as "must read". They are the rules of this

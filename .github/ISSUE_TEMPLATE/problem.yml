@@ -1,6 +1,6 @@
 name: Problem
 description: Something is wrong or missing. Describe the problem and what done looks like, not the tasks.
-labels: []
+labels: ["built-by:flow"]
 body:
   - type: textarea
     id: plain

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# evidence-runs-in: images
 # AC: the pushed image has both platforms, a keyless signature from this
 # repository's image workflow, and an SBOM attestation; an image signed by
 # anyone else does not verify.

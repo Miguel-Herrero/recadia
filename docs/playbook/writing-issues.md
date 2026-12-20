@@ -19,6 +19,11 @@ Order, always:
 Labels: `built-by:*`, an epic label, and the agent label if an agent should pick it up. Risk labels
 belong to PRs and are applied by CI.
 
+- The issue forms apply `built-by:flow`. Change it to `built-by:hand` if the work is done outside
+  the flow, so it stays out of the flow's numbers.
+- A daily check (`issue-labels` workflow) adds `needs:built-by` to open issues with neither label,
+  and removes it once one is set. Issues opened by bots are left alone.
+
 ## Example
 
 > **In plain words.** When dinner traffic peaks, some orders wait more than ten minutes before any

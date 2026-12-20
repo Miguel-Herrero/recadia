@@ -1,0 +1,50 @@
+name: issue-labels
+
+# Every issue needs a built-by:* label, so flow metrics can leave hand-built
+# work out. Once a day, open issues without one get needs:built-by; the label
+# comes off once the issue is classified.
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: issue-labels
+  cancel-in-progress: false
+
+jobs:
+  built-by:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Flag issues without built-by:*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create needs:built-by --color d93f0b \
+            --description "Missing built-by:hand or built-by:flow (set by a daily check)" --force >/dev/null
+          gh issue list --state open --limit 500 --json number,title,labels,author >issues.json
+
+          missing=$(scripts/issues-missing-built-by.sh <issues.json)
+          {
+            echo "## Open issues without a built-by:* label"
+            if [[ -z "$missing" ]]; then echo "None."; else echo; sed 's/^\([0-9]*\)\t/- #\1 /' <<<"$missing"; fi
+          } >>"$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r number _; do
+            [[ -n "$number" ]] && gh issue edit "$number" --add-label needs:built-by >/dev/null && echo "flagged #$number"
+          done <<<"$missing"
+
+          # Issues classified since they were flagged lose the flag.
+          jq -r '.[] | select(any(.labels[].name; . == "needs:built-by"))
+                    | select(any(.labels[].name; startswith("built-by:"))) | .number' issues.json |
+            while read -r number; do
+              gh issue edit "$number" --remove-label needs:built-by >/dev/null && echo "unflagged #$number"
+            done

@@ -10,6 +10,7 @@ echo "Repository: $repo"
 labels=(
   "built-by:hand|bfd4f2|Built interactively, outside the flow (excluded from flow metrics)"
   "built-by:flow|0e8a16|Built through the AI-SDLC flow"
+  "needs:built-by|d93f0b|Missing built-by:hand or built-by:flow (set by a daily check)"
   "risk:low|c2e0c6|Applied by CI: agent-only review, may auto-merge"
   "risk:medium|fbca04|Applied by CI: human reads summary and evidence"
   "risk:high|d93f0b|Applied by CI: human reads full diff + adversarial review"

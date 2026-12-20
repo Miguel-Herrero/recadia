@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -54,8 +55,13 @@ func Setup(ctx context.Context, cfg Config) (func(context.Context) error, error)
 		return nil, fmt.Errorf("metric exporter: %w", err)
 	}
 	tp := sdktrace.NewTracerProvider(sdktrace.WithBatcher(traceExp), sdktrace.WithResource(res))
+	// 15 s unless OTEL_METRIC_EXPORT_INTERVAL (milliseconds) says otherwise.
+	var readerOpts []sdkmetric.PeriodicReaderOption
+	if os.Getenv("OTEL_METRIC_EXPORT_INTERVAL") == "" {
+		readerOpts = append(readerOpts, sdkmetric.WithInterval(15*time.Second))
+	}
 	mp := sdkmetric.NewMeterProvider(
-		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExp, sdkmetric.WithInterval(15*time.Second))),
+		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExp, readerOpts...)),
 		sdkmetric.WithResource(res))
 	otel.SetTracerProvider(tp)
 	otel.SetMeterProvider(mp)

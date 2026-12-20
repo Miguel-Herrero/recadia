@@ -1,0 +1,33 @@
+# SLO of the template's HTTP API, as an example for every service.
+# Sloth turns it into recording and multi-window burn-rate alert rules:
+# make alerts-generate writes platform/alerts/rules/template-slo.rules.yml.
+version: prometheus/v1
+service: template
+labels:
+  owner: platform
+slos:
+  - name: http-availability
+    objective: 99.5
+    description: "99.5% of API requests over 30 days are answered without a server error (5xx)."
+    sli:
+      events:
+        # With no 5xx at all the first half is empty. "or (total * 0)" turns that
+        # into 0 only while there is traffic; "or vector(0)" would also invent a
+        # healthy 0 when the service sends nothing, which is the case to notice.
+        error_query: |
+          sum(rate(http_server_request_duration_seconds_count{job="template", http_response_status_code=~"5.."}[{{.window}}]))
+            or sum(rate(http_server_request_duration_seconds_count{job="template"}[{{.window}}])) * 0
+        total_query: sum(rate(http_server_request_duration_seconds_count{job="template"}[{{.window}}]))
+    alerting:
+      name: TemplateHTTPAvailabilityBudgetBurn
+      labels:
+        service: template
+      annotations:
+        summary: "The template is spending its 30-day error budget too fast."
+        runbook_url: https://miguel-herrero.github.io/recadia/runbooks/slo-error-budget-burn/
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

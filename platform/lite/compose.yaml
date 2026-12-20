@@ -82,7 +82,11 @@ services:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
       - "127.0.0.1:${OTLP_GRPC_PORT:-4317}:4317"
       - "127.0.0.1:${OTLP_HTTP_PORT:-4318}:4318"
-    volumes: [lgtm-data:/data]
+    volumes:
+      - lgtm-data:/data
+      # Generated dashboards (platform/observability), provisioned read-only.
+      - ../observability/grafana/provisioning.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/recadia.yaml:ro
+      - ../observability/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/recadia:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health >/dev/null"]
       interval: 5s

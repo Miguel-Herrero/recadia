@@ -119,7 +119,10 @@ func run() error {
 	)
 	httpSrv := httpapi.NewServer(cfg.HTTPAddr, httpapi.NewHandler(svc, health, log))
 	grpcSrv, grpcHealth := grpcapi.NewServer()
-	worker, mux := asynqtask.NewWorker(redisOpt, taskQueue, 10, svc, log)
+	worker, mux, err := asynqtask.NewWorker(redisOpt, taskQueue, 10, svc, log)
+	if err != nil {
+		return err
+	}
 	consumer, err := natsbus.Consume(ctx, stream, natsbus.ConsumerConfig{
 		Durable: serviceName + "-" + app.ProjectionConsumer, Subject: natsbus.Subject(subjectPrefix, domain.ItemCreatedType),
 		MaxDeliver: 10, AckWait: 30 * time.Second, Backoff: 5 * time.Second,

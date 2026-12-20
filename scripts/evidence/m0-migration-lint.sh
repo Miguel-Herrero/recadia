@@ -2,7 +2,7 @@
 # AC: migrations are validated and linted on a throwaway MySQL in CI, and a
 # migration adding a NOT NULL column without a default fails.
 set -euo pipefail
-make --no-print-directory bin/atlas-v1.4.0
+make --no-print-directory "$PWD/bin/atlas-v1.4.0"
 atlas="$PWD/bin/atlas-v1.4.0"
 
 echo "1) the template's migrations pass:"

@@ -49,7 +49,10 @@ func TestEnqueueDeduplicatesAndWorkerRunsTheTask(t *testing.T) {
 	}
 
 	rec := &recorder{}
-	srv, mux := asynqtask.NewWorker(redis, "test", 2, rec, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv, mux, err := asynqtask.NewWorker(redis, "test", 2, rec, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := srv.Start(mux); err != nil {
 		t.Fatal(err)
 	}

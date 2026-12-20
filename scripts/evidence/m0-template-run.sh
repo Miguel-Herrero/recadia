@@ -3,29 +3,16 @@
 # the event through the outbox and the task worker, logs with trace_id, and a
 # graceful shutdown on SIGTERM.
 set -euo pipefail
-export GOWORK=off ATLAS_NO_UPDATE_NOTIFIER=1
-make --no-print-directory up >/dev/null
-make --no-print-directory bin/atlas-v1.4.0 >/dev/null
-set -a; source "${ENV_FILE:-.env.example}"; set +a
-
-db="template_evidence"
-docker compose -f platform/lite/compose.yaml --env-file "${ENV_FILE:-.env.example}" exec -T mysql \
-  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS $db; CREATE DATABASE $db;" 2>/dev/null
-bin/atlas-v1.4.0 migrate apply --dir file://platform/template/service/migrations \
-  --url "mysql://root:$MYSQL_ROOT_PASSWORD@127.0.0.1:$MYSQL_PORT/$db"
+source scripts/lib/template-service.sh
+TEMPLATE_ENV=()
+pid=""
 
 work="$(mktemp -d)"
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$work"' EXIT
-(cd platform/template/service && go build -o "$work/svc" ./cmd/template)
-MYSQL_DSN="root:$MYSQL_ROOT_PASSWORD@tcp(127.0.0.1:$MYSQL_PORT)/$db" \
-REDIS_QUEUE_ADDR="127.0.0.1:$REDIS_QUEUE_PORT" NATS_URL="nats://127.0.0.1:$NATS_PORT" \
-OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:$OTLP_GRPC_PORT" OTEL_EXPORTER_OTLP_INSECURE=true \
-HTTP_ADDR=127.0.0.1:18080 GRPC_ADDR=127.0.0.1:19090 DRAIN_DELAY=2s SHUTDOWN_TIMEOUT=10s \
-  "$work/svc" >"$work/log.json" 2>&1 &
-pid=$!
+start_template template_evidence "$work"
 
 echo "1) readiness:"
-for _ in $(seq 1 50); do curl -sf http://127.0.0.1:18080/readyz && break; sleep 0.2; done
+curl -sf http://127.0.0.1:18080/readyz
 echo
 
 echo "2) API round trip:"

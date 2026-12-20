@@ -1,5 +1,6 @@
 site_name: Recadia engineering
 site_description: A fictional last-mile delivery company used to test an AI-driven SDLC end to end.
+site_url: https://miguel-herrero.github.io/recadia/
 repo_url: https://github.com/Miguel-Herrero/recadia
 edit_uri: edit/main/docs/
 theme:
@@ -54,10 +55,18 @@ nav:
           - 0009 Agent access through tools: adr/0009-agent-access-through-tools.md
           - 0010 Local object storage: adr/0010-local-object-storage.md
           - 0011 Service template and migration lint: adr/0011-service-template-and-migration-lint.md
+          - 0012 Observability as code: adr/0012-observability-as-code.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Local platform: operations/local-platform.md
       - Container images: operations/container-images.md
+  - Runbooks:
+      - Index: runbooks/index.md
+      - How to write a runbook: runbooks/template.md
+      - HTTP server errors: runbooks/http-server-errors.md
+      - HTTP latency: runbooks/http-latency.md
+      - Consumer failures: runbooks/consumer-failures.md
+      - SLO error budget burn: runbooks/slo-error-budget-burn.md
   - Reference:
       - Platform patterns: reference/platform-patterns.md
       - Epics: reference/epics.md

@@ -1,0 +1,9 @@
+# Fixture that must fail: when the service stops sending metrics, "or vector(0)"
+# reports a healthy 0 instead of nothing, and the alert can never fire.
+groups:
+  - name: fixture
+    rules:
+      - alert: CourierAssignmentsLow
+        expr: (sum(rate(messaging_process_duration_seconds_count{messaging_destination_name="courier.assigned"}[10m])) or vector(0)) < 0.1
+        annotations:
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/consumer-failures/

@@ -4,7 +4,10 @@ go 1.27.5
 
 tool github.com/fe3dback/go-arch-lint
 
-require golang.org/x/tools v0.54.0
+require (
+	golang.org/x/tools v0.54.0
+	gopkg.in/yaml.v3 v3.0.1
+)
 
 require (
 	cdr.dev/slog v1.4.2-0.20221206192828-e4803b10ae17 // indirect

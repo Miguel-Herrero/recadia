@@ -1,0 +1,8 @@
+# Fixture that must fail: the runbook link points to a page that does not exist.
+groups:
+  - name: fixture
+    rules:
+      - alert: OrdersStuck
+        expr: sum(rate(http_server_request_duration_seconds_count{http_response_status_code="503"}[5m])) > 1
+        annotations:
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/orders-stuck/

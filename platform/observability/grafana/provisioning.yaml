@@ -1,0 +1,11 @@
+# Mounted into the lite Grafana (grafana/otel-lgtm) by platform/lite/compose.yaml.
+apiVersion: 1
+providers:
+  - name: recadia
+    folder: Recadia
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/grafana/conf/provisioning/dashboards/recadia
+      foldersFromFilesStructure: false

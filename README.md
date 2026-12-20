@@ -21,7 +21,7 @@ It adds the parts that map leaves open:
 
 ## Status
 
-Milestone **M0** (hand-built bootstrap). See [the milestones](docs/playbook/ai-sdlc.md#milestones).
+Milestone **M1** (core delivery). M0, the hand-built bootstrap, is done. See [the milestones](docs/playbook/ai-sdlc.md#milestones).
 
 ## Run it
 

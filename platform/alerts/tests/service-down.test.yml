@@ -3,11 +3,13 @@ rule_files:
 evaluation_interval: 1m
 tests:
   # orders reports for 5 minutes, then stops. The last sample is at minute 4; the
-  # 3-minute window is empty from minute 8 on.
+  # 3-minute window is empty from minute 8 on. courier-location reports throughout.
   - interval: 1m
     input_series:
       - series: 'target_info{job="orders"}'
         values: '1x4'
+      - series: 'target_info{job="courier-location"}'
+        values: '1x10'
     alert_rule_test:
       - eval_time: 6m
         alertname: ServiceDown
@@ -20,8 +22,27 @@ tests:
               summary: "orders: no metrics received for 3 minutes; the service is expected to be running."
               runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
 
-  # orders never started: no series at all. It still fires, because the list of
-  # expected services does not come from the metrics.
+  # courier-location stops while orders keeps reporting: the alert names courier-location only.
+  - interval: 1m
+    input_series:
+      - series: 'target_info{job="orders"}'
+        values: '1x10'
+      - series: 'target_info{job="courier-location"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ServiceDown
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {job: courier-location, team: logistics, severity: page}
+            exp_annotations:
+              summary: "courier-location: no metrics received for 3 minutes; the service is expected to be running."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
+
+  # No expected service ever started: no series at all for them. Both still fire,
+  # because the list of expected services does not come from the metrics.
   - interval: 1m
     input_series:
       - series: 'target_info{job="something-else"}'
@@ -30,15 +51,21 @@ tests:
       - eval_time: 5m
         alertname: ServiceDown
         exp_alerts:
+          - exp_labels: {job: courier-location, team: logistics, severity: page}
+            exp_annotations:
+              summary: "courier-location: no metrics received for 3 minutes; the service is expected to be running."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
           - exp_labels: {job: orders, team: logistics, severity: page}
             exp_annotations:
               summary: "orders: no metrics received for 3 minutes; the service is expected to be running."
               runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
 
-  # orders reports all the time: quiet.
+  # Every expected service reports all the time: quiet.
   - interval: 1m
     input_series:
       - series: 'target_info{job="orders"}'
+        values: '1x30'
+      - series: 'target_info{job="courier-location"}'
         values: '1x30'
     alert_rule_test:
       - eval_time: 30m
@@ -50,6 +77,8 @@ tests:
     input_series:
       - series: 'target_info{job="orders"}'
         values: '1x5 _ _ 1x10'
+      - series: 'target_info{job="courier-location"}'
+        values: '1x15'
     alert_rule_test:
       - eval_time: 7m
         alertname: ServiceDown
@@ -63,6 +92,8 @@ tests:
     input_series:
       - series: 'target_info{job="orders"}'
         values: '1x3 _x8 1x10'
+      - series: 'target_info{job="courier-location"}'
+        values: '1x20'
     alert_rule_test:
       - eval_time: 9m
         alertname: ServiceDown

@@ -1,3 +1,6 @@
 go 1.27.5
 
-use ./platform/template/service
+use (
+	./platform/template/service
+	./services/orders
+)

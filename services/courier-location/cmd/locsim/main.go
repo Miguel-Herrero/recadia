@@ -62,12 +62,22 @@ func main() {
 	flag.StringVar(&o.prefix, "prefix", fmt.Sprintf("sim-%d", time.Now().Unix()), "courier id prefix, so runs do not meet")
 	flag.Parse()
 
+	os.Exit(execute(o))
+}
+
+func execute(o options) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, o, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stdout, "FAIL:", err)
-		os.Exit(1)
+		_, _ = fmt.Fprintln(os.Stdout, "FAIL:", err)
+		return 1
 	}
+	return 0
+}
+
+// toUint converts a count, which is never negative, to the type JetStream uses.
+func toUint(n int) uint64 {
+	return uint64(max(n, 0)) //nolint:gosec // clamped to non-negative above
 }
 
 func run(ctx context.Context, o options, out io.Writer) error {
@@ -249,7 +259,7 @@ func report(ctx context.Context, o options, out io.Writer, results []result, str
 
 	if stream != nil {
 		// Events are published by workers after the response: give them a moment to catch up.
-		want := eventsBefore + uint64(total-notPosted)
+		want := eventsBefore + toUint(total-notPosted)
 		var got uint64
 		for deadline := time.Now().Add(10 * time.Second); ; {
 			info, err := stream.Info(ctx)
@@ -263,7 +273,7 @@ func report(ctx context.Context, o options, out io.Writer, results []result, str
 			time.Sleep(250 * time.Millisecond)
 		}
 		published := got - eventsBefore
-		accepted := uint64(total - notPosted)
+		accepted := toUint(total - notPosted)
 		var missing uint64
 		if published < accepted {
 			missing = accepted - published

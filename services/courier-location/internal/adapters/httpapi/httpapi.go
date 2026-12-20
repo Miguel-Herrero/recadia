@@ -203,7 +203,7 @@ func (a api) nearby(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorBody("limit must be between 1 and 100"))
 		return
 	}
-	found, err := a.positions.Nearby(r.Context(), domain.Query{Center: domain.Point{Lat: *in.Lat, Lng: *in.Lng},RadiusMeters: in.RadiusM, Limit: in.Limit})
+	found, err := a.positions.Nearby(r.Context(), domain.Query{Center: domain.Point{Lat: *in.Lat, Lng: *in.Lng}, RadiusMeters: in.RadiusM, Limit: in.Limit})
 	if err != nil {
 		a.fail(w, r, err)
 		return

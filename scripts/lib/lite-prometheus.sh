@@ -18,6 +18,18 @@ prom_query() {
     python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["result"]))'
 }
 
+# require_quiet_dispatch fails when dispatch still works on orders: they would compete with the
+# run for couriers and make its first-offer times mean nothing. `make reset` starts clean.
+require_quiet_dispatch() {
+  local busy
+  busy=$(lite_compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" recadia_dispatch -N \
+    -e "SELECT COUNT(*) FROM dispatch_orders WHERE state IN (\"waiting\",\"offered\",\"assigned\")"' 2>/dev/null)
+  if [[ "${busy:-x}" != 0 ]]; then
+    echo "  dispatch still holds ${busy:-an unknown number of} open orders from earlier runs; run make reset first" >&2
+    return 1
+  fi
+}
+
 alert_state() {
   prom_get /api/v1/alerts | python3 -c '
 import json, sys

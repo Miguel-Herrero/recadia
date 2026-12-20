@@ -23,6 +23,11 @@ print(f"  {s['city']}, scale {s['scale']}, {c['first_offer_share']:.0%} within {
 EOF
 
 echo
+echo "1b) no order of an earlier run is still being dispatched:"
+require_quiet_dispatch
+echo "  none"
+
+echo
 echo "2) the dinner peak played in the lite profile (about 12 minutes); the simulator times the shop's accept to the first offer on the bus:"
 make --no-print-directory sim SCENARIO=dinner-peak | tee "$work/sim.txt"
 summary=$(sed -n 's/^SUMMARY //p' "$work/sim.txt")

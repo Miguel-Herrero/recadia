@@ -11,6 +11,11 @@ json() { python3 -c 'import json,sys; d=json.load(sys.stdin)
 for k in sys.argv[1].split("."): d=d[k]
 print(d)' "$1"; }
 
+echo "0) no order of an earlier run is still being dispatched:"
+require_quiet_dispatch
+echo "  none"
+
+echo
 echo "1) make sim SCENARIO=evening-smoke plays the scenario in the lite profile (about 3 minutes):"
 make --no-print-directory sim SCENARIO=evening-smoke | tee "$work/sim.txt"
 summary=$(sed -n 's/^SUMMARY //p' "$work/sim.txt")
@@ -60,7 +65,7 @@ echo "  city_sim_first_offer_total (within + late + never): $first"
 echo
 echo "5) the run played the plan its seed gives:"
 go -C services/city-sim build -o "$work/city-sim" ./cmd/city-sim
-planned=$("$work/city-sim" plan -scenario "$PWD/services/city-sim/scenarios/evening-smoke.json" | head -1 | sed 's/.*digest //')
+planned=$("$work/city-sim" plan -scenario "$PWD/services/city-sim/scenarios/evening-smoke.json" | sed -n '1s/.*digest //p')
 ran=$(json plan_digest <<<"$summary")
 echo "  plan digest: planned $planned, played $ran"
 [[ "$planned" == "$ran" ]] || exit 1

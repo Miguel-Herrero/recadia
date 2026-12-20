@@ -138,6 +138,31 @@ services:
       retries: 20
       start_period: 5s
 
+  courier-location:
+    profiles: [services]
+    build: ../../services/courier-location
+    image: recadia-courier-location:lite
+    environment:
+      REDIS_CACHE_ADDR: redis-cache:6379
+      NATS_URL: nats://nats:4222
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      DRAIN_DELAY: 1s
+      SHUTDOWN_TIMEOUT: 8s
+    ports:
+      - "127.0.0.1:${COURIER_LOCATION_HTTP_PORT:-8082}:8080"
+    depends_on:
+      redis-cache: {condition: service_healthy}
+      nats: {condition: service_healthy}
+      lgtm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
+
 volumes:
   mysql-data:
   redis-queue-data:

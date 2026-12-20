@@ -58,6 +58,7 @@ nav:
           - 0011 Service template and migration lint: adr/0011-service-template-and-migration-lint.md
           - 0012 Observability as code: adr/0012-observability-as-code.md
           - 0013 Orders service: adr/0013-orders-service.md
+          - 0014 Courier location service: adr/0014-courier-location-service.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Maintainer token: operations/maintainer-token.md

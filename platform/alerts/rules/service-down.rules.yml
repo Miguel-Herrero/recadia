@@ -12,6 +12,9 @@ groups:
       - record: recadia:service_expected:info
         expr: vector(1)
         labels: {job: orders, team: logistics}
+      - record: recadia:service_expected:info
+        expr: vector(1)
+        labels: {job: courier-location, team: logistics}
 
   - name: service-down
     rules:

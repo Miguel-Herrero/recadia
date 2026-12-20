@@ -37,3 +37,28 @@ jobs:
       - name: Stop the lite profile if evidence started it
         if: always()
         run: docker compose -f platform/lite/compose.yaml --env-file .env.example down -v --remove-orphans >/dev/null 2>&1 || true
+
+  # Every "Not verified" item must say where it goes (docs/playbook/definition-of-done.md).
+  # Shadow mode: it reports in the summary and as a warning, but does not fail,
+  # until it has run on enough pull requests to trust it. Set SHADOW to false to enforce.
+  not-verified:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHADOW: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every "Not verified" item says where it goes
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          status=0
+          out="$(scripts/not-verified-check.sh)" || status=$?
+          echo "$out"
+          { echo '### Not verified items'; echo '```'; echo "$out"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          if [[ $status -ne 0 ]]; then
+            echo "::warning title=Not verified::$(tail -1 <<<"$out")"
+            [[ "$SHADOW" == true ]] || exit "$status"
+          fi

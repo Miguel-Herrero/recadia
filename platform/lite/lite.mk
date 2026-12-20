@@ -1,16 +1,22 @@
 # Lite profile targets, included by the root Makefile.
 ENV_FILE ?= $(if $(wildcard $(ROOT)/.env),$(ROOT)/.env,$(ROOT)/.env.example)
 export ENV_FILE
-COMPOSE := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE)
+COMPOSE := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE) --profile services
+# Infrastructure only: the services start after it is healthy and migrated.
+COMPOSE_INFRA := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE)
 
 .PHONY: up down reset ps logs docker-check
 
 docker-check: ## Check that Docker is reachable and big enough
 	@scripts/docker-check.sh
 
-up: docker-check ## Start the lite profile and wait until every service is healthy
-	@$(COMPOSE) up -d --wait --wait-timeout 300
+up: docker-check $(PROMTOOL) $(ATLAS) ## Start the lite profile and its services, and wait until everything is healthy
+	@$(PROMTOOL) check rules $(ROOT)/platform/alerts/rules/*.yml
+	@$(COMPOSE_INFRA) up -d --wait --wait-timeout 300
 	@set -a; source $(ENV_FILE); set +a; platform/lite/init.sh
+	@set -a; source $(ENV_FILE); set +a; platform/lite/migrate.sh $(ATLAS)
+	@set -a; source $(ENV_FILE); set +a; platform/lite/rules-check.sh
+	@$(COMPOSE) up -d --build --wait --wait-timeout 300
 	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}"
 
 down: ## Stop the lite profile (data is kept)

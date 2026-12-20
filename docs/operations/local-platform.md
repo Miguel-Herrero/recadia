@@ -26,6 +26,21 @@ git-ignored. Every port is bound to `127.0.0.1`.
 | `lgtm` | grafana/otel-lgtm 0.44 | Grafana 3000, OTLP 4317/4318 | Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector |
 | `mailpit` | Mailpit 1.35 | SMTP 1025, UI 8025 | Catches every email sent locally |
 
+## Services and alert rules
+
+`make up` also builds and starts the services (compose profile `services`) once the infrastructure is
+healthy and the migrations of every `services/*/migrations` are applied: today `orders`, on
+<http://127.0.0.1:8080> (`/readyz`), gRPC on 9090 (`ORDERS_HTTP_PORT`, `ORDERS_GRPC_PORT`).
+Adding a service is one entry in `platform/lite/compose.yaml` (build context, environment, health
+check); its images are distroless, so the health check runs the binary (`/service healthcheck`).
+
+The lite Prometheus loads every `platform/alerts/rules/*.yml` and evaluates it every 15 s, so an
+alert can be watched at <http://127.0.0.1:3000/alerting/list>. A rule with a syntax error makes
+`make up` fail. `make evidence AC=m1-service-down-end-to-end` stops orders and watches `ServiceDown`
+fire (about 3 minutes) and resolve. `platform/lite/prometheus.yaml` is the image's own
+configuration plus `rule_files`: compare it with the image when `grafana/otel-lgtm` is upgraded.
+Nothing routes alerts yet (M4).
+
 Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
 MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).
 

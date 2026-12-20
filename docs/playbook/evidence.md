@@ -29,6 +29,11 @@ Its script says so in its header, and the PR runner reports it as skipped:
 # evidence-runs-in: images
 ```
 
+Every script in `scripts/evidence/` (except the runners `run.sh` and `from-pr.sh`) has a valid id
+as its file name, is executable, and says what it proves in a `# AC:` comment within its first five
+lines. `make evidence-lint` enforces this, naming the script and the rule; it is part of
+`make check`, so CI runs it on every change to `scripts/`.
+
 `make evidence AC=m0-evidence-selftest` proves the runner itself: passing, failing, unknown and
 skipped evidence.
 

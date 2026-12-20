@@ -12,7 +12,7 @@ MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -p
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test test-short check evidence tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agents-check
+.PHONY: help lint arch test test-short check evidence evidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agents-check
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -66,7 +66,7 @@ $(ATLAS):
 migrate-lint: $(ATLAS) ## Validate and lint migrations on a throwaway MySQL (needs Docker)
 	@scripts/migrate-lint.sh $(ATLAS) $(BASE)
 
-check: lint arch test ## Everything the Go CI job runs
+check: lint arch test evidence-lint ## Everything the Go CI job runs
 
 PROMTOOL_VERSION := v3.17.0
 PROMTOOL := $(BIN)/promtool-$(PROMTOOL_VERSION)
@@ -107,6 +107,9 @@ agents-check: $(BIN)/agentcontract ## Check every agent contract in agents/
 agent: $(BIN)/agentcontract ## Run an agent on an issue: make agent ISSUE=<n> [AGENT=builder] [RUNNER=claude-code] [MODEL=<id>]
 	@[[ -n "$(ISSUE)" ]] || { echo "usage: make agent ISSUE=<n>"; exit 2; }
 	@AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"
+
+evidence-lint: ## Check the conventions of scripts/evidence (id, executable, # AC: comment)
+	@scripts/evidence-lint.sh
 
 evidence: ## Run one evidence script: make evidence AC=<id>
 	@[[ -n "$(AC)" ]] || { echo "usage: make evidence AC=<id>"; exit 2; }

@@ -10,6 +10,9 @@ make down    # stop, keep data
 make reset   # stop and delete all data
 ```
 
+`make up` first runs `make docker-check`, which fails at once with a hint if Docker is not
+reachable, and warns if the Docker VM has less than 4 GiB.
+
 Defaults come from `.env.example`. Copy it to `.env` to change ports or credentials; `.env` is
 git-ignored. Every port is bound to `127.0.0.1`.
 
@@ -42,10 +45,33 @@ after 60 s idle with no traffic:
 | `nats` | 5 MiB | 5 MiB |
 | **Total** | **940 MiB** | **944 MiB** |
 
-First measured on 2026-12-19 (PR #13). On macOS add the Docker VM's own overhead; budget about
-2 GB for the VM to leave room for services and traffic.
+First measured on 2026-12-19 (PR #13). The services alone fit in a 2 GiB VM, but building images,
+adapter tests (testcontainers) and the evidence that sends traffic run next to them: give the VM
+8 GiB (see below).
 
 The full profile (Kubernetes, M3) is budgeted separately.
+
+## Docker on macOS
+
+Use a Colima profile only for Recadia, apart from any VM used for other work. Restarting or
+deleting it then never affects other containers:
+
+```bash
+brew install colima docker docker-compose docker-buildx
+colima start recadia --cpu 4 --memory 8 --disk 60 --vm-type vz --mount-type virtiofs
+docker context use colima    # colima start switches the global context; switch back if you had another
+export DOCKER_HOST="unix://$HOME/.colima/recadia/docker.sock"   # in the shell you use for Recadia
+make up
+```
+
+- `DOCKER_HOST` reaches compose and testcontainers alike; a Docker context does not reach every tool.
+- Building images locally (`docker buildx build platform/template/service`) needs the buildx plugin:
+  Homebrew installs it, and Docker finds it once `~/.docker/config.json` has
+  `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]`. CI builds images anyway.
+- If `colima status recadia` says `Running` but Docker does not answer, the host agent that
+  forwards the socket and ports has died while the VM lives on: `colima restart recadia`. That is
+  safe here, because nothing else runs in this VM.
+- Stop it when you are done: `colima stop recadia`.
 
 ## Dashboards
 

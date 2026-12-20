@@ -25,7 +25,14 @@ Milestone **M0** (hand-built bootstrap). See [the milestones](docs/playbook/ai-s
 
 ## Run it
 
-Everything runs locally in Docker, with no cloud account. Instructions arrive with M0 (`make up`).
+Everything runs locally in Docker, with no cloud account:
+
+```bash
+make up    # the whole platform, healthy, on 127.0.0.1
+make check # lint, architecture and tests
+```
+
+See [Local platform](docs/operations/local-platform.md), including how to set up Docker on macOS.
 
 ## Read more
 

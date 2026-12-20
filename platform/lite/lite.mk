@@ -3,9 +3,12 @@ ENV_FILE ?= $(if $(wildcard $(ROOT)/.env),$(ROOT)/.env,$(ROOT)/.env.example)
 export ENV_FILE
 COMPOSE := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE)
 
-.PHONY: up down reset ps logs
+.PHONY: up down reset ps logs docker-check
 
-up: ## Start the lite profile and wait until every service is healthy
+docker-check: ## Check that Docker is reachable and big enough
+	@scripts/docker-check.sh
+
+up: docker-check ## Start the lite profile and wait until every service is healthy
 	@$(COMPOSE) up -d --wait --wait-timeout 300
 	@set -a; source $(ENV_FILE); set +a; platform/lite/init.sh
 	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}"

@@ -21,8 +21,9 @@ echo "2) signature from this repository's image workflow:"
 cosign verify "$ref" --certificate-identity-regexp "$identity" --certificate-oidc-issuer "$issuer" \
   | python3 -c 'import json,sys
 for s in json.load(sys.stdin):
-    o = s["optional"]
-    print("  subject:", o.get("Subject")); print("  issuer: ", o.get("Issuer")); print("  ref:    ", o.get("githubWorkflowRef"))'
+    print("  signed digest:", s["critical"]["image"]["docker-manifest-digest"])'
+echo "  required identity: $identity"
+echo "  required issuer:   $issuer"
 
 echo
 echo "3) SBOM attestation:"

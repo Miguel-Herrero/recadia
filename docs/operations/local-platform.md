@@ -26,6 +26,21 @@ git-ignored. Every port is bound to `127.0.0.1`.
 | `lgtm` | grafana/otel-lgtm 0.44 | Grafana 3000, OTLP 4317/4318 | Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector |
 | `mailpit` | Mailpit 1.35 | SMTP 1025, UI 8025 | Catches every email sent locally |
 
+## Services and alert rules
+
+`make up` also builds and starts the services (compose profile `services`) once the infrastructure is
+healthy and the migrations of every `services/*/migrations` are applied: today `orders`, on
+<http://127.0.0.1:8080> (`/readyz`), gRPC on 9090 (`ORDERS_HTTP_PORT`, `ORDERS_GRPC_PORT`).
+Adding a service is one entry in `platform/lite/compose.yaml` (build context, environment, health
+check); its images are distroless, so the health check runs the binary (`/service healthcheck`).
+
+The lite Prometheus loads every `platform/alerts/rules/*.yml` and evaluates it every 15 s, so an
+alert can be watched at <http://127.0.0.1:3000/alerting/list>. A rule with a syntax error makes
+`make up` fail. `make evidence AC=m1-service-down-end-to-end` stops orders and watches `ServiceDown`
+fire (about 3 minutes) and resolve. `platform/lite/prometheus.yaml` is the image's own
+configuration plus `rule_files`: compare it with the image when `grafana/otel-lgtm` is upgraded.
+Nothing routes alerts yet (M4).
+
 Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
 MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).
 
@@ -36,16 +51,19 @@ after 60 s idle with no traffic:
 
 | Service | linux/amd64 | linux/arm64 |
 |---|---|---|
-| `lgtm` (Grafana, Prometheus, Loki, Tempo, collector) | 452 MiB | 460 MiB |
-| `mysql` | 425 MiB | 427 MiB |
-| `s3` | 43 MiB | 32 MiB |
-| `mailpit` | 7 MiB | 7 MiB |
-| `redis-cache` | 4 MiB | 7 MiB |
-| `redis-queue` | 4 MiB | 6 MiB |
-| `nats` | 5 MiB | 5 MiB |
-| **Total** | **940 MiB** | **944 MiB** |
+| `lgtm` (Grafana, Prometheus, Loki, Tempo, collector) | 452 MiB | 465 MiB |
+| `mysql` | 425 MiB | 504 MiB |
+| `s3` | 43 MiB | 54 MiB |
+| `mailpit` | 7 MiB | 9 MiB |
+| `redis-cache` | 4 MiB | 4 MiB |
+| `redis-queue` | 4 MiB | 5 MiB |
+| `nats` | 5 MiB | 7 MiB |
+| `orders` | not measured | 6 MiB |
+| **Total** | **940 MiB** (without `orders`) | **1055 MiB** |
 
-First measured on 2026-12-19 (PR #13). The services alone fit in a 2 GiB VM, but building images,
+The measurement includes the `services` profile, so it covers what `make up` runs. First measured on
+2026-12-19 (PR #13); the arm64 column was re-measured locally with `orders` on 2026-12-20, and the
+amd64 column is refreshed by the next CI run of the `lite` workflow. The services alone fit in a 2 GiB VM, but building images,
 adapter tests (testcontainers) and the evidence that sends traffic run next to them: give the VM
 8 GiB (see below).
 

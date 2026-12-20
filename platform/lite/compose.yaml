@@ -87,8 +87,12 @@ services:
       # Generated dashboards (platform/observability), provisioned read-only.
       - ../observability/grafana/provisioning.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/recadia.yaml:ro
       - ../observability/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/recadia:ro
+      # Prometheus configuration with rule_files, and every alert rule of the repository.
+      - ./prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ../alerts/rules:/etc/recadia/rules:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health >/dev/null"]
+      # Prometheus is part of the check: it exits when a rule file is invalid.
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health >/dev/null && curl -sf http://127.0.0.1:9090/-/ready >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 40
@@ -104,6 +108,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # Services. Profile "services": `make up` starts them after the infrastructure is healthy and
+  # the migrations of services/*/migrations are applied. Adding a service is one entry like this
+  # one (its migrations are found by directory; its alert rule goes in platform/alerts/rules).
+  orders:
+    profiles: [services]
+    build: ../../services/orders
+    image: recadia-orders:lite
+    environment:
+      MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set in .env}@tcp(mysql:3306)/recadia
+      NATS_URL: nats://nats:4222
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      DRAIN_DELAY: 1s
+      SHUTDOWN_TIMEOUT: 8s
+    ports:
+      - "127.0.0.1:${ORDERS_HTTP_PORT:-8080}:8080"
+      - "127.0.0.1:${ORDERS_GRPC_PORT:-9090}:9090"
+    depends_on:
+      mysql: {condition: service_healthy}
+      nats: {condition: service_healthy}
+      lgtm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
 
 volumes:
   mysql-data:

@@ -29,7 +29,8 @@ and nobody notices until an incident.
 - The SDK marks the classic dashboard model as deprecated in favour of v2, but Grafana provisions v2
   from files only behind feature toggles. The dashboard stays on the classic model until that
   changes.
-- Rules are tested but not loaded into a running Prometheus yet, and nothing routes alerts. Both
-  come with Alertmanager in M4.
+- The lite Prometheus loads every file in `platform/alerts/rules/` (`platform/lite/prometheus.yaml`,
+  evaluated every 15 s), and `make up` fails on an invalid rule. Nothing routes alerts yet: that
+  comes with Alertmanager in M4.
 - Renovate does not see the promtool and Sloth binaries; updating them means new checksums in
   `scripts/tools/`.

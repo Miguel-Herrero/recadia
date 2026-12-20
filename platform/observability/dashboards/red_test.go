@@ -3,6 +3,7 @@ package dashboards_test
 import (
 	"bytes"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -24,9 +25,27 @@ func TestCommittedDashboardIsUpToDate(t *testing.T) {
 	}
 }
 
+// A metric name ending in _seconds, _seconds_count or _seconds_bucket, followed by its selector.
+var metricSelector = regexp.MustCompile(`_seconds(_count|_bucket)?\{`)
+
+func TestOutboxAgePanelSitsWithTheREDPanels(t *testing.T) {
+	var found bool
+	for _, q := range dashboards.REDQueries() {
+		if q.Panel == "Oldest unpublished outbox entry" {
+			found = true
+			if !strings.Contains(q.Expr, `orders_outbox_oldest_pending_age_seconds{job="$job"}`) {
+				t.Errorf("wrong metric or scope: %s", q.Expr)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no outbox age panel")
+	}
+}
+
 func TestQueriesAreScopedToTheSelectedService(t *testing.T) {
 	for _, q := range dashboards.REDQueries() {
-		if n := strings.Count(q.Expr, "_seconds_"); n != strings.Count(q.Expr, `{job="$job"`) {
+		if n := len(metricSelector.FindAllString(q.Expr, -1)); n != strings.Count(q.Expr, `{job="$job"`) {
 			t.Errorf("%s: every selector must filter on job=\"$job\": %s", q.Panel, q.Expr)
 		}
 		if strings.Contains(q.Expr, "vector(0)") {

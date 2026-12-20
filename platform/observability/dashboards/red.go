@@ -2,7 +2,8 @@
 //
 // The metric names are what Prometheus stores for the OpenTelemetry metrics the
 // service template emits: http.server.request.duration (otelhttp) and
-// messaging.process.duration (the NATS consumer and the asynq worker).
+// messaging.process.duration (the NATS consumer and the asynq worker), plus the
+// orders outbox age gauge.
 package dashboards
 
 import (
@@ -21,6 +22,9 @@ const REDUID = "recadia-service-red"
 const (
 	httpDuration    = "http_server_request_duration_seconds"
 	processDuration = "messaging_process_duration_seconds"
+	// Only the orders service reports it: seconds the oldest unpublished outbox
+	// event has waited, 0 when none does. The alert fires above 120.
+	outboxAge = "orders_outbox_oldest_pending_age_seconds"
 )
 
 var ds = dashboard.DataSourceRef{Type: cog.ToPtr("prometheus"), Uid: cog.ToPtr("${datasource}")}
@@ -50,6 +54,7 @@ func REDQueries() []Query {
   or ` + consumerTotal + ` * 0)
   / ` + consumerTotal},
 		{"Processing p99", `histogram_quantile(0.99, sum by (le, messaging_system_name, messaging_destination_name) (rate(` + processDuration + `_bucket` + byRoute + `[$__rate_interval])))`},
+		{"Oldest unpublished outbox entry", `max by (job) (` + outboxAge + byRoute + `)`},
 	}
 }
 
@@ -98,6 +103,8 @@ func RED() (dashboard.Dashboard, error) { //nolint:staticcheck // see above
 		WithPanel(panel(3, "ops", consumer)).
 		WithPanel(panel(4, "percentunit", consumer)).
 		WithPanel(panel(5, "s", consumer)).
+		WithRow(dashboard.NewRowBuilder("Outbox (services that publish events from an outbox; today: orders)")).
+		WithPanel(panel(6, "s", "{{job}}")).
 		Build()
 }
 

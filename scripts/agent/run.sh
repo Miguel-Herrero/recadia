@@ -24,7 +24,7 @@ upper="$(tr 'a-z-' 'A-Z_' <<<"$agent")"
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die() { log "error: $*"; exit 1; }
-gh() { $gh_cmd "$@"; }
+gh() { command "$gh_cmd" "$@"; }
 
 # 1. The kill switch comes before anything else: no worktree, no branch, no runner.
 switch_value() { # the environment wins; then the repository variable; unset means on

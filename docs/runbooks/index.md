@@ -9,6 +9,7 @@ without a runbook wakes someone up with nothing to act on.
 | `HTTPServerErrorRatioHigh` | [HTTP server errors](http-server-errors.md) |
 | `HTTPLatencyHigh` | [HTTP latency](http-latency.md) |
 | `ConsumerFailureRatioHigh` | [Consumer failures](consumer-failures.md) |
+| `OrdersOutboxOldestEntryTooOld` | [Orders outbox: oldest entry too old](orders-outbox-oldest-entry-too-old.md) |
 | `TemplateHTTPAvailabilityBudgetBurn` (and every SLO burn alert) | [SLO error budget burn](slo-error-budget-burn.md) |
 
 To add one, follow [How to write a runbook](template.md).

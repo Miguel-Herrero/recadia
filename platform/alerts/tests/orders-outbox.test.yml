@@ -1,0 +1,71 @@
+rule_files:
+  - ../rules/orders-outbox.rules.yml
+evaluation_interval: 1m
+tests:
+  # The publisher stops and the oldest change keeps getting older (+60 s every minute).
+  # It is over 2 minutes from minute 3; the alert fires after waiting 2 more.
+  - interval: 1m
+    input_series:
+      - series: 'orders_outbox_oldest_pending_age_seconds{job="orders"}'
+        values: '0+60x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts:
+          - exp_labels: {job: orders, severity: page}
+            exp_annotations:
+              summary: "orders: the oldest order change not yet announced has waited 8m 0s."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/orders-outbox-oldest-entry-too-old/
+
+  # Announcing works: nothing waits, the age is 0 all the time.
+  - interval: 1m
+    input_series:
+      - series: 'orders_outbox_oldest_pending_age_seconds{job="orders"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts: []
+
+  # A short stall (for example a deploy) that recovers before 2 minutes over the threshold.
+  - interval: 1m
+    input_series:
+      - series: 'orders_outbox_oldest_pending_age_seconds{job="orders"}'
+        values: '0 0 130 190 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts: []
+
+  # Waiting a little, but under 2 minutes, for a long time: not worth a page.
+  - interval: 1m
+    input_series:
+      - series: 'orders_outbox_oldest_pending_age_seconds{job="orders"}'
+        values: '100x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts: []
+
+  # It fires, then the publisher comes back and the age returns to 0: the alert resolves.
+  - interval: 1m
+    input_series:
+      - series: 'orders_outbox_oldest_pending_age_seconds{job="orders"}'
+        values: '0+60x8 0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts:
+          - exp_labels: {job: orders, severity: page}
+            exp_annotations:
+              summary: "orders: the oldest order change not yet announced has waited 8m 0s."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/orders-outbox-oldest-entry-too-old/
+      - eval_time: 12m
+        alertname: OrdersOutboxOldestEntryTooOld
+        exp_alerts: []

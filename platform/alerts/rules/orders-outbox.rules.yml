@@ -1,0 +1,19 @@
+# Alerts for the orders service's outbox: every change to an order is saved there
+# first and announced from there. If announcing stops, orders keep being accepted
+# but nobody is sent to collect them, and nothing else looks broken.
+groups:
+  - name: orders-outbox
+    rules:
+      # Age of the oldest waiting change, not how many are waiting: one change stuck
+      # for ten minutes is an outage even when the queue is short. The service reports
+      # 0 when nothing waits, so no `or vector(0)` is needed. If the service stops
+      # reporting, this stays quiet and the up/health alerts are the ones that fire.
+      - alert: OrdersOutboxOldestEntryTooOld
+        expr: |
+          max by (job) (orders_outbox_oldest_pending_age_seconds{job="orders"}) > 120
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }}: the oldest order change not yet announced has waited {{ $value | humanizeDuration }}."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/orders-outbox-oldest-entry-too-old/

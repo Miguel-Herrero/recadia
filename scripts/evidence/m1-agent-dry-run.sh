@@ -54,6 +54,7 @@ git -C "$work" commit --quiet --allow-empty -m "feat: the dependency"
 dep_sha="$(git -C "$work" rev-parse HEAD)"
 git -C "$work" push --quiet origin dep/issue-100
 git -C "$work" switch --quiet main
+sleep 1 # run ids have one-second resolution, and step 1 also ran issue 101
 BASE=dep/issue-100 run_agent 101
 [[ "$status" -eq 0 ]] || { echo "$out"; fail "exit $status"; }
 stacked="$(sed -n 's/.*pr create --draft --base dep\/issue-100 --head \([^ ]*\).*/\1/p' "$GH_STUB_DIR/calls")"

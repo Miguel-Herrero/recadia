@@ -89,7 +89,8 @@ var next = map[string]string{"placed": "accepted", "accepted": "preparing", "pre
 func (c *City) Transition(_ context.Context, id, to string) error {
 	c.mu.Lock()
 	o := c.orders[id]
-	if o == nil || next[o.state] != to {
+	cancel := to == "cancelled" && o != nil && o.state != "delivered" && o.state != "cancelled"
+	if o == nil || (next[o.state] != to && !cancel) {
 		c.mu.Unlock()
 		return fmt.Errorf("order %s cannot move to %s", id, to)
 	}
@@ -106,6 +107,10 @@ func (c *City) offerLoop(id string) {
 	time.Sleep(c.OfferDelay)
 	for n := 0; ; n++ {
 		c.mu.Lock()
+		if c.orders[id].state == "cancelled" {
+			c.mu.Unlock()
+			return
+		}
 		feed := c.feed
 		courier := c.Couriers[c.next%len(c.Couriers)]
 		c.next++

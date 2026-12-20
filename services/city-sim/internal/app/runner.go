@@ -130,6 +130,7 @@ type orderState struct {
 	offers     int
 	first      time.Time
 	assigned   chan string // the courier that took it
+	delivered  bool
 }
 
 type courier struct {
@@ -195,8 +196,31 @@ func (r *Runner) Run(ctx context.Context) (Report, error) {
 	st.mu.Unlock()
 	stopFeed()
 	st.wg.Wait()
+	st.cancelUnfinished(ctx)
 
 	return st.finish(), nil
+}
+
+// cancelUnfinished cancels the orders still in flight when the run stops waiting. An order left
+// open would keep being offered to couriers and compete with the orders of the next run.
+func (s *run) cancelUnfinished(parent context.Context) {
+	s.mu.Lock()
+	var ids []string
+	for id, o := range s.byID {
+		if !o.delivered {
+			ids = append(ids, id)
+		}
+	}
+	s.mu.Unlock()
+	sort.Strings(ids)
+	// Not tied to the run's cancellation: the run is already over.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 30*time.Second)
+	defer cancel()
+	for _, id := range ids {
+		if err := s.Orders.Transition(ctx, id, "cancelled"); err != nil {
+			s.Log.Warn("could not cancel an unfinished order", "order_id", id, "error", err)
+		}
+	}
 }
 
 func (s *run) finish() Report {
@@ -308,6 +332,9 @@ func (s *run) deliver(ctx context.Context, o *orderState, c *courier) {
 	if !sleep(ctx, s.ride(c, o.plan.Dropoff)) || !step("delivered") {
 		return
 	}
+	s.mu.Lock()
+	o.delivered = true
+	s.mu.Unlock()
 	s.count("delivered")
 }
 

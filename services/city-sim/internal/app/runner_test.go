@@ -173,3 +173,21 @@ func TestAnOrderNobodyOffersCountsAsNever(t *testing.T) {
 		t.Errorf("problems %v", problems)
 	}
 }
+
+func TestOrdersLeftInFlightAreCancelledSoTheyDoNotLeakIntoTheNextRun(t *testing.T) {
+	r, city := setup(t, "30s")
+	r.Drain = 0 // the run stops as the last order is placed: some are still in flight
+	rep, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	city.Wait()
+	if rep.Unfinished == 0 {
+		t.Fatal("the test needs orders still in flight when the run stops")
+	}
+	for id, state := range city.States() {
+		if state != "delivered" && state != "cancelled" {
+			t.Errorf("order %s was left %s: it would keep competing for couriers", id, state)
+		}
+	}
+}

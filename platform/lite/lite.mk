@@ -22,6 +22,15 @@ up: docker-check $(PROMTOOL) $(ATLAS) ## Start the lite profile and its services
 	@$(COMPOSE) up -d --build --wait --wait-timeout 300
 	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}"
 
+# The scenario is played by the city-sim service `make up` starts. SEED and SPEED replace the scenario's own.
+.PHONY: sim sim-usage
+sim-usage:
+	@[[ -n "$(SCENARIO)" && -f "$(ROOT)/services/city-sim/scenarios/$(SCENARIO).json" ]] || { \
+	  echo "usage: make sim SCENARIO=<name>; scenarios: $$(ls $(ROOT)/services/city-sim/scenarios | sed 's/\.json$$//' | tr '\n' ' ')"; exit 2; }
+
+sim: sim-usage up ## Play a city-sim scenario against the lite profile: make sim SCENARIO=<name>
+	@scripts/sim.sh "$(SCENARIO)" "$(or $(SEED),0)" "$(or $(SPEED),0)"
+
 down: ## Stop the lite profile (data is kept)
 	@$(COMPOSE) down
 

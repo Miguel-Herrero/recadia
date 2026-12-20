@@ -45,6 +45,11 @@ Stop, and say why, when:
 
 Do not guess around these. A clear stop is a good outcome.
 
+Never make an existing check pass by weakening it. An evidence script, test, lint rule or alert
+test that is not part of your issue fails because of your change: fix your change so it passes,
+and if you cannot, stop and say which check and why. Editing it to skip, loosen or exclude what
+you added is not a fix, even when the reason sounds right.
+
 ## Final message
 
 If you finished, write exactly these sections, in English:

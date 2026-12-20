@@ -91,6 +91,22 @@ make up
   safe here, because nothing else runs in this VM.
 - Stop it when you are done: `colima stop recadia`.
 
+### Disk space
+
+A Colima VM's disk is a file on the Mac that grows as Docker pulls and builds, and does not shrink
+when Docker deletes something: the space only comes back when the VM's filesystems are trimmed.
+Agent runs build images often, so the `recadia` profile fills up faster than it looks from
+`docker system df`. On 2026-12-20 the Mac's disk filled up completely; one VM was left failing
+inside until restarted.
+
+```bash
+make docker-clean
+```
+
+It deletes the build cache and dangling images, keeps containers, volumes and tagged images,
+and trims the VM's disks. On macOS it refuses any `DOCKER_HOST` other than the `recadia` profile's
+socket, because the build cache is the whole daemon's. Run it after a batch of agent runs.
+
 ## Dashboards
 
 The lite Grafana (<http://localhost:3000>, no login) provisions the generated dashboards from

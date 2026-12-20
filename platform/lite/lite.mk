@@ -5,10 +5,13 @@ COMPOSE := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV
 # Infrastructure only: the services start after it is healthy and migrated.
 COMPOSE_INFRA := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE)
 
-.PHONY: up down reset ps logs docker-check
+.PHONY: up down reset ps logs docker-check docker-clean
 
 docker-check: ## Check that Docker is reachable and big enough
 	@scripts/docker-check.sh
+
+docker-clean: ## Free Docker build cache and dangling images; on macOS, trim the Colima VM's disks
+	@scripts/docker-clean.sh
 
 up: docker-check $(PROMTOOL) $(ATLAS) ## Start the lite profile and its services, and wait until everything is healthy
 	@$(PROMTOOL) check rules $(ROOT)/platform/alerts/rules/*.yml

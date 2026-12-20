@@ -46,3 +46,4 @@ if [[ -z "${2:-}" ]]; then
 fi
 echo "created $dest (module $new_module)"
 echo "next: write the ADR for the service, replace the Item example, run make check"
+echo "      and add the service to platform/alerts/rules/service-down.rules.yml so its silence pages"

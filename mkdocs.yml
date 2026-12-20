@@ -70,6 +70,7 @@ nav:
       - HTTP latency: runbooks/http-latency.md
       - Consumer failures: runbooks/consumer-failures.md
       - Orders outbox, oldest entry too old: runbooks/orders-outbox-oldest-entry-too-old.md
+      - Service down: runbooks/service-down.md
       - SLO error budget burn: runbooks/slo-error-budget-burn.md
   - Reference:
       - Platform patterns: reference/platform-patterns.md

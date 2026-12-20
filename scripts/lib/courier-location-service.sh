@@ -18,8 +18,8 @@ cl_setup() {
   set -a; source "${ENV_FILE:-.env.example}"; set +a
   docker compose -f platform/lite/compose.yaml --env-file "${ENV_FILE:-.env.example}" \
     up -d --wait --wait-timeout 120 redis-cache nats >/dev/null
-  # The service's two keys only; everything else on the shared lite Redis is left alone.
-  cl_redis DEL '{courier-location}:geo' '{courier-location}:seen' >/dev/null
+  # The service's three keys only; everything else on the shared lite Redis is left alone.
+  cl_redis DEL '{courier-location}:geo' '{courier-location}:seen' '{courier-location}:recv' >/dev/null
   (cd services/courier-location && go build -o "$CL_WORK/svc" ./cmd/courier-location && go build -o "$CL_WORK/locsim" ./cmd/locsim)
 }
 

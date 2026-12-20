@@ -68,7 +68,7 @@ func (s *Service) Record(ctx context.Context, in []PositionInput) (RecordResult,
 		}
 		positions[i] = pos
 	}
-	applied, err := s.d.Store.Put(ctx, positions)
+	applied, err := s.d.Store.Put(ctx, positions, now)
 	if err != nil {
 		return RecordResult{}, fmt.Errorf("store positions: %w", err)
 	}
@@ -91,8 +91,8 @@ func (s *Service) Record(ctx context.Context, in []PositionInput) (RecordResult,
 	return res, nil
 }
 
-// Nearby returns the couriers within the radius whose last position is fresh,
-// nearest first.
+// Nearby returns the couriers within the radius whose last position the service
+// received less than FreshFor ago, nearest first. The phone's clock plays no part.
 func (s *Service) Nearby(ctx context.Context, q domain.Query) ([]domain.Nearby, error) {
 	if err := q.Validate(); err != nil {
 		return nil, err

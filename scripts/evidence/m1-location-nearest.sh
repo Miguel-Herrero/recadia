@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AC: couriers within a radius come back nearest first and only if their last position is under 30 s old; invalid coordinates are rejected.
+# AC: couriers within a radius come back nearest first and only if their last position was received under 30 s ago; invalid coordinates are rejected.
 set -euo pipefail
 source scripts/lib/courier-location-service.sh
 pid=""
@@ -32,16 +32,17 @@ assert d == sorted(d) and 90 < d[0] < 110 and 290 < d[2] < 310, d
 print("  distances (m):", [round(x) for x in d])' "$body"
 
 echo
-echo "2) a courier whose last position is 25 s old is returned, one with 35 s is not, and one that was 25 s old is gone once it turns 30 s:"
-r=$(record "$(batch "$(position fresh-25s 40.4001 -3.7000 "$(iso_ago 25)")" "$(position old-35s 40.4002 -3.7000 "$(iso_ago 35)")")")
+echo "2) a courier silent for 25 s (on the service's clock) is returned; once the silence passes 30 s it is gone. recorded_at is the current time throughout:"
+r=$(record "$(batch "$(position fresh-25s 40.4001 -3.7000 "$(iso_ago 0)")")")
 [[ "$(status_of "$r")" == 200 ]] || { echo "record -> $r"; exit 1; }
+sleep 25
 got=$(couriers_in "$(body_of "$(nearby $centre_lat $centre_lng 250)")")
-echo "  within 250 m: $got"
-[[ ",$got," == *,fresh-25s,* && ",$got," != *,old-35s,* ]] || { echo "  expected fresh-25s present and old-35s absent"; exit 1; }
-sleep 6
+echo "  25 s of silence, within 250 m: $got"
+[[ ",$got," == *,fresh-25s,* ]] || { echo "  expected fresh-25s present"; exit 1; }
+sleep 7
 got=$(couriers_in "$(body_of "$(nearby $centre_lat $centre_lng 250)")")
-echo "  6 s later: $got"
-[[ ",$got," != *,fresh-25s,* ]] || { echo "  fresh-25s is 31 s old and still returned"; exit 1; }
+echo "  32 s of silence: $got"
+[[ ",$got," != *,fresh-25s,* ]] || { echo "  fresh-25s has been silent for over 30 s and is still returned"; exit 1; }
 
 echo
 echo "3) a newer position makes a courier current again:"

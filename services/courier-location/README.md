@@ -16,11 +16,12 @@ sending one twice changes nothing.
 | Request | |
 |---|---|
 | `POST /v1/positions` | Body: `{"positions":[{"courier_id","lat","lng","recorded_at"}]}`, 1 to 500 positions, RFC 3339 times. `200` and `{"accepted":n,"stale":m}` once they can be queried. A position that is not newer than the stored one is `stale` and changes nothing. One invalid position (`400`) rejects the whole batch |
-| `POST /v1/couriers/nearby` | Body: `{"lat","lng","radius_m","limit"}` (radius up to 50 km, limit 20 by default, 100 at most). `200` and `{"couriers":[{"courier_id","lat","lng","recorded_at","distance_m"}]}`, nearest first, only couriers whose last position is under 30 s old. POST so that coordinates stay out of URLs, which proxies and traces record |
+| `POST /v1/couriers/nearby` | Body: `{"lat","lng","radius_m","limit"}` (radius up to 50 km, limit 20 by default, 100 at most). `200` and `{"couriers":[{"courier_id","lat","lng","recorded_at","distance_m"}]}`, nearest first, only couriers whose last position the service received under 30 s ago. POST so that coordinates stay out of URLs, which proxies and traces record |
 
 `lat` and `lng` are required and must lie within ±85.05112878° and ±180° (the range of the geographic
-index). `recorded_at` is the phone's clock: it decides which position is newer and when one stops
-counting. It may be at most 5 s ahead of the service. There is no authentication yet: courier login
+index). `recorded_at` is the phone's clock: it decides which position is newer and nothing else; when
+a position stops counting and when it is deleted follow the service's clock (when it was
+received). It may be at most 5 s ahead of the service. There is no authentication yet: courier login
 is [E8](../../docs/reference/epics.md), and until then the service is for the internal network only.
 
 ## Events
@@ -69,7 +70,7 @@ curl -s -X POST 127.0.0.1:8081/v1/couriers/nearby -H 'Content-Type: application/
 |---|---|---|
 | `REDIS_ADDR` | `127.0.0.1:6379` | The cache Redis, never the queue |
 | `NATS_URL` | `nats://127.0.0.1:4222` | |
-| `POSITION_RETENTION` | `30m` | How long after being recorded a position is kept. At least 30 s |
+| `POSITION_RETENTION` | `30m` | How long after being received a position is kept. At least 30 s |
 | `SWEEP_INTERVAL` | `1m` | How often expired positions are deleted. Retention plus this must not exceed 1 h, or the service does not start |
 | `HTTP_ADDR`, `GRPC_ADDR` | `:8080`, `:9090` | |
 | `SHUTDOWN_TIMEOUT`, `DRAIN_DELAY` | `25s`, `5s` | Readiness fails for `DRAIN_DELAY` before servers stop |

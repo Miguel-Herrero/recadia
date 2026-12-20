@@ -15,5 +15,6 @@
 | [0011](0011-service-template-and-migration-lint.md) | A living service template, standalone modules, and Atlas community edition | Accepted |
 | [0012](0012-observability-as-code.md) | Dashboards, alerts and SLOs as code, checked in CI | Accepted |
 | [0013](0013-orders-service.md) | Orders: forward-only states, one lock per order, events from an outbox | Accepted |
+| [0014](0014-courier-location-service.md) | Courier location: latest position in Redis, HTTP batches, short-lived events | Proposed |
 
 Template: Context, Decision, Consequences. Keep each under a page.

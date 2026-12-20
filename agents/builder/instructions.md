@@ -15,7 +15,7 @@ below these instructions. You work alone: nobody answers questions during the ru
 
 - Create and change files with your file tools, never through the shell: output redirection
   (`> file`, `cat <<EOF > file`) may be refused.
-- Run one command per shell call, and make executable with `chmod +x`.
+- Run one command per shell call. Make scripts executable with `chmod +x`.
 - A refused call is outside your permissions. Find an allowed way to do the same thing; stop only
   when there is none.
 

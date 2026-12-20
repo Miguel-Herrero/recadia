@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  issues: read # evidence may read the repository's issues (m0-built-by-check)
 
 concurrency:
   group: evidence-${{ github.event.pull_request.number }}
@@ -31,6 +32,7 @@ jobs:
       - name: Run the evidence listed in the description
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
         run: scripts/evidence/from-pr.sh
       - name: Stop the lite profile if evidence started it
         if: always()

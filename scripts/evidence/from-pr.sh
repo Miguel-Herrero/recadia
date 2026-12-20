@@ -33,7 +33,8 @@ for id in "${ids[@]}"; do
     result="SKIP: runs in the $where workflow"
   else
     echo "::group::$id"
-    "$root/scripts/evidence/run.sh" "$id"
+    # The same command as locally, so CI and a laptop run evidence the same way.
+    make --no-print-directory -C "$root" evidence AC="$id"
     status=$?
     echo "::endgroup::"
     if [[ $status -eq 0 ]]; then result="PASS"; else result="FAIL (exit $status)"; failed=1; fi

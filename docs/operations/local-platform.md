@@ -33,7 +33,11 @@ healthy and the migrations of every `services/*/migrations` are applied: today `
 <http://127.0.0.1:8080> (`/readyz`), gRPC on 9090 (`ORDERS_HTTP_PORT`, `ORDERS_GRPC_PORT`), and
 `courier-location`, on <http://127.0.0.1:8081>, gRPC on 9091 (`COURIER_LOCATION_HTTP_PORT`,
 `COURIER_LOCATION_GRPC_PORT`), and `dispatch`, on <http://127.0.0.1:8082>, gRPC on 9092
-(`DISPATCH_HTTP_PORT`, `DISPATCH_GRPC_PORT`). Services share the database `recadia` unless one asks for
+(`DISPATCH_HTTP_PORT`, `DISPATCH_GRPC_PORT`), and `city-sim`, on <http://127.0.0.1:8083>
+(`CITY_SIM_HTTP_PORT`), which idles until a scenario is asked for: `make sim SCENARIO=<name>` plays one
+against the services above and prints its verdict (`evening-smoke` takes about 3 minutes,
+`dinner-peak` about 12; [city-sim](https://github.com/Miguel-Herrero/recadia/tree/main/services/city-sim)).
+Services share the database `recadia` unless one asks for
 its own with a `migrations/lite-database` file (`dispatch` does: its tables would clash with those of
 `orders`).
 Adding a service is one entry in `platform/lite/compose.yaml` (build context, environment, health

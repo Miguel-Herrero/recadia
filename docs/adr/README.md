@@ -17,5 +17,6 @@
 | [0013](0013-orders-service.md) | Orders: forward-only states, one lock per order, events from an outbox | Accepted |
 | [0014](0014-courier-location-service.md) | Courier location: latest position in Redis, HTTP batches, short-lived events | Accepted |
 | [0015](0015-dispatch-service.md) | Dispatch: one courier at a time, nearest first; the database enforces one order per courier | Accepted |
+| [0016](0016-city-sim-service.md) | City-sim: a seeded plan of customers, shops and couriers, played against the real APIs | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

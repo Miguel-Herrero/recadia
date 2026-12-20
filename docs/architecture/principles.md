@@ -16,7 +16,7 @@ services/<name>/
   internal/app/        use cases; depends on ports (interfaces) it declares
   internal/ports/      interfaces the app needs: repositories, publishers, clients
   internal/adapters/   mysql/, redis/, nats/, asynq/, http/, grpc/, providers/<name>/
-  migrations/          schema migrations (Atlas)
+  migrations/          schema migrations (Atlas); run `make migrate-hash` after adding one
   api/                 proto / OpenAPI owned by this service
 ```
 

@@ -3,6 +3,7 @@
 # and opens a draft PR that closes the issue, carries the issue's evidence lines
 # and has no AI attribution; a run that stops comments on the issue instead.
 # With BASE, a run starts from that branch and its draft PR targets it.
+# The Claude Code adapter keeps the description when a short note follows it.
 # Uses a throwaway repository, a gh stub and a runner with no model.
 source scripts/agent/testdata/sandbox.sh
 fail() { echo "  FAILED: $*"; exit 1; }
@@ -64,4 +65,14 @@ echo "  ok: $stacked contains ${dep_sha:0:7} and $(grep -- "--base dep/issue-100
 PR=104 BASE=dep/issue-100 run_agent 104
 [[ "$status" -eq 2 ]] || { echo "$out"; fail "PR with BASE: exit $status, want 2"; }
 echo "  ok: BASE with PR is refused (exit 2): $out"
+
+echo
+echo "5) the Claude Code adapter takes the description, not a note sent after it:"
+final_of() { jq -rs -f agents/runners/claude-code-final.jq "scripts/agent/testdata/transcripts/$1.jsonl"; }
+[[ "$(final_of note-after-description)" == $'## What and why\nThe full description.' ]] || fail "the note replaced the description"
+echo "  ok: a closing note after the description: $(final_of note-after-description | tail -1)"
+[[ "$(final_of description-last)" == *"The final description."* ]] || fail "the last description was not used"
+echo "  ok: the last message is a description: $(final_of description-last | tail -1)"
+[[ "$(final_of stopped)" == STOPPED:* ]] || fail "a stop was replaced by a draft"
+echo "  ok: a stop stays a stop: $(final_of stopped)"
 

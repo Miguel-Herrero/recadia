@@ -1,0 +1,4 @@
+{"type":"assistant","message":{"content":[{"type":"text","text":"Working on it."}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"## What and why\nThe full description."}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Both steps are done; the description is in my previous message."}]}}
+{"type":"result","result":"Both steps are done; the description is in my previous message."}

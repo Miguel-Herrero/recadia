@@ -33,6 +33,10 @@ jq --arg version "$version" '{
   permission_denials: (.permission_denials // [] | length),
   final_message: .result
 }' "$RUN_DIR/claude.json" >"$RUN_DIR/runner.json" || echo '{"harness":"claude-code"}' >"$RUN_DIR/runner.json"
+# A short note sent after the description must not replace it.
+final="$(jq -rs -f "$(dirname "$0")/claude-code-final.jq" "$RUN_DIR/transcript.jsonl" 2>/dev/null)" &&
+  jq --arg final "$final" '.final_message = $final' "$RUN_DIR/runner.json" >"$RUN_DIR/runner.json.tmp" &&
+  mv "$RUN_DIR/runner.json.tmp" "$RUN_DIR/runner.json"
 if [[ "$status" -ne 0 ]] || [[ "$(jq -r .is_error "$RUN_DIR/runner.json")" == true ]] || [[ "$(jq -r .subtype "$RUN_DIR/runner.json")" != success ]]; then
   echo "claude exited $status: $(jq -r '.subtype // "?"' "$RUN_DIR/runner.json")" >&2
   exit 1

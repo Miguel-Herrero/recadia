@@ -16,8 +16,9 @@ below these instructions. You work alone: nobody answers questions during the ru
 - Create and change files with your file tools, never through the shell: output redirection
   (`> file`, `cat <<EOF > file`) may be refused.
 - Run one command per shell call. Make scripts executable with `chmod +x`.
-- A refused call is outside your permissions. Find an allowed way to do the same thing; stop only
-  when there is none.
+- A refused call is outside your permissions. It refuses that call, not the tool: a command chained
+  with `&&`, `|` or `;` can be refused where each part on its own is allowed, and Glob and Grep list
+  and search files. Find an allowed way to do the same thing; stop only when there is none.
 
 ## What to do
 
@@ -32,7 +33,8 @@ below these instructions. You work alone: nobody answers questions during the ru
    or a check to make it pass.
 5. Commit in small conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). No AI
    attribution of any kind in commit messages or files.
-6. End with your final message, which becomes the pull request description (format below).
+6. End with your final message, which becomes the pull request description (format below). Send
+   nothing after it: the last message is the one the runner uses.
 
 ## When to stop without finishing
 

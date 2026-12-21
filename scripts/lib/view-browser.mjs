@@ -47,13 +47,29 @@ let nextId = 0;
 const waiting = new Map();
 const tiles = [];
 let tileRequests = 0;
+// What went wrong in the browser, kept for the evidence to print when the page is not live.
+const problems = [];
+const requestUrls = new Map();
+const note = (kind, text) => { if (problems.length < 40) problems.push(`${new Date().toISOString().slice(11, 19)} ${kind}: ${String(text).slice(0, 300)}`); };
 ws.onmessage = (m) => {
   const msg = JSON.parse(m.data);
   if (msg.id && waiting.has(msg.id)) {
     const { resolve, reject } = waiting.get(msg.id);
     waiting.delete(msg.id);
     msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
+  } else if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(msg.params.type)) {
+    note('console.' + msg.params.type, msg.params.args.map((a) => a.value ?? a.description ?? '').join(' '));
+  } else if (msg.method === 'Runtime.exceptionThrown') {
+    const d = msg.params.exceptionDetails;
+    note('exception', (d.exception && d.exception.description) || d.text);
+  } else if (msg.method === 'Log.entryAdded' && ['error', 'warning'].includes(msg.params.entry.level)) {
+    note('log.' + msg.params.entry.level, `${msg.params.entry.text} ${msg.params.entry.url || ''}`);
+  } else if (msg.method === 'Network.loadingFailed') {
+    note('request failed', `${msg.params.errorText} (${msg.params.type}) ${requestUrls.get(msg.params.requestId) || ''}`);
+  } else if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) {
+    note('http ' + msg.params.response.status, msg.params.response.url);
   } else if (msg.method === 'Network.requestWillBeSent') {
+    requestUrls.set(msg.params.requestId, msg.params.request.url);
     const { url, headers } = msg.params.request;
     if (/\/\d+\/\d+\/\d+\.png/.test(url)) {
       tileRequests++;
@@ -73,6 +89,8 @@ const evaluate = async (expression) => {
 
 await send('Page.enable');
 await send('Network.enable');
+await send('Runtime.enable');
+await send('Log.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url: pageUrl });
 
@@ -100,7 +118,9 @@ const page = await evaluate(`JSON.stringify({
   attributionVisible: !!document.querySelector('.maplibregl-ctrl-attrib') && !document.querySelector('.maplibregl-ctrl-attrib').classList.contains('maplibregl-compact'),
   canvas: !!document.querySelector('canvas.maplibregl-canvas'),
   status: (document.getElementById('status') || {}).textContent || null,
+  maplibreLoaded: typeof maplibregl !== 'undefined',
+  webgl: (() => { try { return !!document.createElement('canvas').getContext('webgl2') || !!document.createElement('canvas').getContext('webgl'); } catch (e) { return false; } })(),
 })`);
-fs.writeFileSync(`${out}/result.json`, JSON.stringify({ samples, last, page: JSON.parse(page), tiles, tileRequests, best }, null, 1));
+fs.writeFileSync(`${out}/result.json`, JSON.stringify({ samples, last, page: JSON.parse(page), tiles, tileRequests, best, problems }, null, 1));
 stopChrome();
 process.exit(0);

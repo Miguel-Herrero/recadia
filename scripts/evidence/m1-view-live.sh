@@ -55,7 +55,18 @@ docker wait "$name" >/dev/null
 
 echo
 echo "4) what the page showed, by its own counters (events streamed to it, by type):"
-python3 - "$out/result.json" "$placed" "$delivered" <<'EOF'
+service_side() {
+  echo
+  echo "  the service's side of it (log and counters):"
+  lite_compose logs --no-color --tail 25 city-view 2>&1 | sed 's/^/  /' || true
+  for m in city_view_clients_dropped_total city_view_events_malformed_total city_view_events_received_total; do
+    printf '  %s ' "$m"
+    lite_compose exec -T lgtm curl -sfG --data-urlencode "query=sum($m)" http://127.0.0.1:9090/api/v1/query 2>&1 |
+      python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "none")' 2>&1 || echo "unavailable"
+  done
+  exit 1
+}
+python3 - "$out/result.json" "$placed" "$delivered" <<'EOF' || service_side
 import json, sys
 r = json.load(open(sys.argv[1]))
 placed, delivered = int(sys.argv[2]), int(sys.argv[3])
@@ -67,9 +78,21 @@ print(f"  moved          {last['moves']} position updates changed where a courie
 print(f"  peak drawn     {peak}")
 print(f"  reconnections  {last['snapshots'] - 1}")
 
+def diagnose():
+    print("  why, by the browser's own account:")
+    print(f"  stream: {last.get('sseState')} (errors seen {last.get('errors')}), status text {page.get('status')!r}")
+    print(f"  map: library loaded {page.get('maplibreLoaded')}, WebGL {page.get('webgl')}, canvas {page['canvas']}, ready {last.get('mapReady')}, last map error {last.get('mapError')!r}")
+    print(f"  tile requests {r['tileRequests']}")
+    for p in r.get("problems", []): print("   ", p)
+    if not r.get("problems"): print("    (no console error, exception or failed request)")
+    print("  samples (seconds in, stream, map, counts):")
+    t0 = r["samples"][0]["at"] if r["samples"] else 0
+    for s in r["samples"][:: max(1, len(r["samples"]) // 12)]:
+        print(f"    {(s['at'] - t0) // 1000:4d}s sse={s.get('sseState')} map={s['mapReady']} counts={s['counts']}")
+
 def need(ok, what):
     if not ok:
-        print("  FAIL:", what); sys.exit(1)
+        print("  FAIL:", what); diagnose(); sys.exit(1)
 
 need(last["connected"] and last["mapReady"], "the page was not live with a map at the end")
 need(c.get("config", 0) >= 1 and c.get("snapshot", 0) >= 1, "no map settings or snapshot was streamed")

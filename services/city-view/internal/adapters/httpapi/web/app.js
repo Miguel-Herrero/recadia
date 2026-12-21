@@ -18,6 +18,9 @@
     closed: 0,
     maxLines: 0,
     connected: false,
+    sseState: 'connecting', // the EventSource's own state, for the evidence when the page is not live
+    errors: 0, // stream errors seen
+    mapError: null, // the map library's last error, as text
     mapReady: false,
     drawn: { couriers: 0, orders: 0, lines: 0 },
   });
@@ -71,13 +74,26 @@
     },
   };
 
+  let source = null;
+
   function connect() {
-    const source = new EventSource('events');
-    source.onopen = () => setStatus('live', 'live');
+    source = new EventSource('events');
+    view.sseState = 'connecting';
+    source.onopen = () => {
+      view.sseState = 'open';
+      setStatus('live', 'live');
+    };
     source.onerror = () => {
-      // The browser retries by itself, after the delay the server asked for, and is given the
-      // whole state again.
+      // While the connection is merely interrupted the browser retries by itself, after the delay
+      // the server asked for, and is given the whole state again. When the server answered with an
+      // error (it is starting, or full) the browser gives up for good: open a new one.
+      view.errors++;
+      view.sseState = source.readyState === 2 ? 'closed' : 'reconnecting';
       setStatus('reconnecting', 'reconnecting…');
+      if (source.readyState === 2) {
+        source.close();
+        setTimeout(connect, 2000);
+      }
     };
     for (const type of Object.keys(handlers)) {
       source.addEventListener(type, (ev) => {
@@ -165,6 +181,17 @@
       setStatus('connecting', 'the map library did not load; counts still update');
       return;
     }
+    try {
+      createMap(cfg);
+    } catch (e) {
+      // Typically no WebGL. The counts and the state still follow the stream.
+      map = null;
+      view.mapError = String(e && e.message).slice(0, 300);
+      setStatus(view.connected ? 'live' : 'connecting', view.connected ? 'live (no map: ' + view.mapError + ')' : 'no map');
+    }
+  }
+
+  function createMap(cfg) {
     map = new maplibregl.Map({
       container: 'map',
       center: [cfg.center[1], cfg.center[0]],
@@ -179,6 +206,10 @@
         },
         layers: [{ id: 'tiles', type: 'raster', source: 'tiles' }],
       },
+    });
+    // A failed tile or a missing WebGL context is not fatal to the counts; keep what it said.
+    map.on('error', (e) => {
+      view.mapError = String((e && e.error && e.error.message) || e).slice(0, 300);
     });
     map.on('load', () => {
       const empty = { type: 'FeatureCollection', features: [] };

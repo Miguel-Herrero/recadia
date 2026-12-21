@@ -64,3 +64,12 @@ being shown the project can see what it does without reading a dashboard.
 - No metric tells how old the newest event the view has read is, so a bus that stalls silently is
   not alerted on yet; `ServiceDown` covers the process, and `city_view_events_received_total`
   not moving during a scenario shows the rest.
+- The page's layout and its Content-Security-Policy are checked only by the one screenshot of
+  `m1-view-live` and by the headers a test asserts; no test renders other viewport sizes or
+  checks that the page works under a stricter policy. A page that is slightly off is not a
+  failure of any acceptance criterion.
+- `m1-view-live` needs a Chromium image and a browser with WebGL (software rendering is enough)
+  and internet access for tiles, and takes minutes. On a slow runner it has failed once with the
+  stream silent after the first two events; the evidence now prints the browser's console, the
+  stream's state and the service's log when that happens, and the page opens a new stream when the
+  browser gives up on the old one. The cause of that one failure is not established.

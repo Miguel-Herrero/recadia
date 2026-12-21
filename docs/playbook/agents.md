@@ -102,6 +102,39 @@ starts it. An agent determined to read that user's keychain or SSH keys through 
 sandbox is not a security boundary either. Real isolation is a container per run with its own
 identity, planned with agent identities in M2.
 
+## Reading metrics, logs and traces
+
+The lite profile runs an observability MCP server ([ADR 0018](../adr/0018-observability-mcp.md)),
+started by `make up`. It reads Prometheus, Loki and Tempo through Grafana with a read-only service
+account, so an agent can query and cannot change anything, and it never holds a Grafana password.
+The builder is not connected to it yet: that is a change to its contract.
+
+| | |
+|---|---|
+| Address | `http://127.0.0.1:8100/mcp` (streamable HTTP; `OBS_MCP_PORT` changes the port) |
+| Credential | none for the client: the server holds the service account's token |
+| Datasource UIDs | `prometheus`, `loki`, `tempo` |
+
+A runner connects by listing it as an MCP server of the harness. For Claude Code:
+
+```bash
+claude mcp add --transport http recadia-observability http://127.0.0.1:8100/mcp
+```
+
+For another harness, point its MCP configuration at the same URL with the streamable HTTP
+transport. Then, for example:
+
+- `query_prometheus` with `datasourceUid: prometheus`, `expr: target_info{job="orders"}`,
+  `queryType: instant`, `endTime: now`;
+- `query_loki_logs` with `datasourceUid: loki`, `logql: {service_name="orders"}`;
+- `tempo_traceql-search` with `datasourceUid: tempo`, `query: { resource.service.name = "orders" }`;
+- `search_dashboards` and `alerting_manage_rules` (`operation: list`, `datasource_uid: prometheus`
+  for the Prometheus alert rules).
+
+Logs come from `log-shipper`, which forwards every container's stdout to Loki labelled
+`service_name`. Writes are refused by Grafana itself, not only hidden:
+`make evidence AC=m2-obs-mcp-no-write`.
+
 ## Runners
 
 | Runner | Harness | Notes |

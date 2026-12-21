@@ -19,5 +19,6 @@
 | [0015](0015-dispatch-service.md) | Dispatch: one courier at a time, nearest first; the database enforces one order per courier | Accepted |
 | [0016](0016-city-sim-service.md) | City-sim: a seeded plan of customers, shops and couriers, played against the real APIs | Accepted |
 | [0017](0017-city-view-service.md) | City-view: the city on a map, live, from the events alone and no database | Accepted |
+| [0018](0018-observability-mcp.md) | Grafana's MCP server, read-only, for agents to see metrics, logs and traces | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

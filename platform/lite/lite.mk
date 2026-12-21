@@ -19,8 +19,9 @@ up: docker-check $(PROMTOOL) $(ATLAS) ## Start the lite profile and its services
 	@set -a; source $(ENV_FILE); set +a; platform/lite/init.sh
 	@set -a; source $(ENV_FILE); set +a; platform/lite/migrate.sh $(ATLAS)
 	@set -a; source $(ENV_FILE); set +a; platform/lite/rules-check.sh
-	@$(COMPOSE) up -d --build --wait --wait-timeout 300
-	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}"
+	@set -a; source $(ENV_FILE); set +a; platform/lite/obs-mcp-init.sh
+	@set -a; source $(ENV_FILE); source $(ROOT)/platform/lite/.state/obs-mcp.env; set +a; $(COMPOSE) up -d --build --wait --wait-timeout 300
+	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}  Observability MCP http://127.0.0.1:$${OBS_MCP_PORT:-8100}/mcp"
 
 # The scenario is played by the city-sim service `make up` starts. SEED and SPEED replace the scenario's own.
 .PHONY: sim sim-usage

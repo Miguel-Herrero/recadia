@@ -72,8 +72,10 @@ done
 echo "full-up: Argo CD and the git remote of the environment"
 k create namespace argocd --dry-run=client -o yaml | k apply -f - >/dev/null
 # Server-side: some Argo CD custom resource definitions are too big for a client-side apply.
+# The first pass can fail on the AppProject, which needs the custom resource definitions it creates.
+k apply --server-side --force-conflicts -k "$root/platform/argocd" >/dev/null 2>&1 || true
+k wait --for=condition=Established --timeout=120s crd/applications.argoproj.io crd/appprojects.argoproj.io >/dev/null
 k apply --server-side --force-conflicts -k "$root/platform/argocd" >/dev/null
-k wait --for=condition=Established --timeout=120s crd/applications.argoproj.io >/dev/null
 for d in $(k -n argocd get deployment -o name); do
   k -n argocd rollout status "$d" --timeout=300s
 done

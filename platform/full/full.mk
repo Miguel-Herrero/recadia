@@ -28,6 +28,7 @@ full-check: ## Check the gitops/ folder and the Argo CD install without a cluste
 
 full-ps: ## Show the Argo CD applications and the pods of the full profile (S=<service> adds its logs)
 	@kubectl --context k3d-$(FULL_CLUSTER) -n argocd get applications
+	@kubectl --context k3d-$(FULL_CLUSTER) -n argocd get applications -o jsonpath='{range .items[*]}{range .status.conditions[*]}{.type}{": "}{.message}{"\n"}{end}{end}'
 	@kubectl --context k3d-$(FULL_CLUSTER) -n recadia get pods -o wide
 	@[[ -z "$(S)" ]] || kubectl --context k3d-$(FULL_CLUSTER) -n recadia logs --tail=40 deploy/$(S)
 

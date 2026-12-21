@@ -9,6 +9,7 @@ kind: Kustomization
 namespace: argocd
 resources:
   - github.com/argoproj/argo-cd/manifests/core-install?ref=v3.3.0
+  - appproject.yaml
   - gitops-mirror.yaml
 patches:
   - target: {kind: ConfigMap, name: argocd-cm}

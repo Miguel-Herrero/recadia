@@ -117,7 +117,10 @@ services:
   # one (its migrations are found by directory; its alert rule goes in platform/alerts/rules).
   orders:
     profiles: [services]
-    build: ../../services/orders
+    build:
+      context: ../../services/orders
+      provenance: false # see the note at the top of build.sh (issue #93)
+      sbom: false
     image: recadia-orders:lite
     environment:
       MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set in .env}@tcp(mysql:3306)/recadia
@@ -145,7 +148,10 @@ services:
   # report again within seconds.
   courier-location:
     profiles: [services]
-    build: ../../services/courier-location
+    build:
+      context: ../../services/courier-location
+      provenance: false
+      sbom: false
     image: recadia-courier-location:lite
     environment:
       REDIS_ADDR: redis-cache:6379
@@ -173,7 +179,10 @@ services:
   # outbox table would clash with the one of orders in the shared "recadia" database.
   dispatch:
     profiles: [services]
-    build: ../../services/dispatch
+    build:
+      context: ../../services/dispatch
+      provenance: false
+      sbom: false
     image: recadia-dispatch:lite
     environment:
       MYSQL_DSN: root:${MYSQL_ROOT_PASSWORD:?set in .env}@tcp(mysql:3306)/recadia_dispatch
@@ -203,7 +212,10 @@ services:
   # and otherwise idles. It creates orders: it has no business anywhere real customers are.
   city-sim:
     profiles: [services]
-    build: ../../services/city-sim
+    build:
+      context: ../../services/city-sim
+      provenance: false
+      sbom: false
     image: recadia-city-sim:lite
     environment:
       ORDERS_URL: http://orders:8080
@@ -235,7 +247,10 @@ services:
   # page has no login. The map tiles come from the internet, so the browser needs it.
   city-view:
     profiles: [services]
-    build: ../../services/city-view
+    build:
+      context: ../../services/city-view
+      provenance: false
+      sbom: false
     image: recadia-city-view:lite
     environment:
       NATS_URL: nats://nats:4222

@@ -4,6 +4,11 @@
 # Letting `docker compose up --build` rebuild every time can hand a service a new image ID even
 # when nothing changed, and compose recreates a container whose image ID moved (issue #60).
 #
+# Issue #93: the best-supported cause of the moving image ID is the build attestation (provenance,
+# with a build timestamp and invocation id) that BuildKit attaches on every build when Docker uses
+# the containerd image store. compose.yaml turns it off for the lite services (`provenance: false`,
+# `sbom: false`); `make evidence AC=image-build-reproducible` prints the comparison that confirms it.
+#
 # The fingerprint of a service is the content of every file in its build context. It is kept in
 # platform/lite/.state/build/<service> (git-ignored) after a successful build.
 # Needs ENV_FILE (the compose env file). Run from `make up`.

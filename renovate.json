@@ -11,7 +11,25 @@
   "internalChecksFilter": "strict",
   "postUpdateOptions": ["gomodTidy"],
   "prConcurrentLimit": 5,
+  "kubernetes": {
+    "managerFilePatterns": ["/^platform/.+\\.ya?ml$/", "/^gitops/.+\\.ya?ml$/"]
+  },
+  "customManagers": [
+    {
+      "description": "Versions kept in makefiles under a '# renovate: datasource=... depName=...' comment",
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.mk$/", "/(^|/)Makefile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\n[A-Z0-9_]+ :?= (?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "packageRules": [
+    {
+      "description": "The Argo CD install and the image of the in-cluster git remote must be the same version",
+      "matchPackageNames": ["/argo-?cd$/"],
+      "groupName": "argo-cd"
+    },
     {
       "description": "Small updates travel together, once a week",
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],

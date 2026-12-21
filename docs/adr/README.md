@@ -22,5 +22,6 @@
 | [0018](0018-observability-mcp.md) | Grafana's MCP server, read-only, for agents to see metrics, logs and traces | Accepted |
 | [0019](0019-pr-environment-on-kind-with-kustomize.md) | Pull request environment: kind in the job, plain Kustomize base and overlay | Accepted |
 | [0020](0020-kubernetes-mcp.md) | A read-only Kubernetes MCP server in the pull request environment | Accepted |
+| [0021](0021-full-profile-k3d-and-argo-cd.md) | Full profile: k3d, Argo CD core, an environment folder in `gitops/` | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

@@ -72,17 +72,17 @@ done
 echo "full-up: Argo CD and the git remote of the environment"
 k create namespace argocd --dry-run=client -o yaml | k apply -f - >/dev/null
 # Server-side: some Argo CD custom resource definitions are too big for a client-side apply.
-# The controller refuses to start syncing without server.secretkey in argocd-secret, which the API
-# server creates in a full install and the core install lacks. Random per cluster, kept out of git.
-if ! k -n argocd get secret argocd-secret >/dev/null 2>&1; then
-  k -n argocd create secret generic argocd-secret --from-literal=server.secretkey="$(head -c 32 /dev/urandom | base64)" >/dev/null
-  k -n argocd label secret argocd-secret app.kubernetes.io/part-of=argocd >/dev/null
-  k -n argocd rollout restart statefulset/argocd-application-controller >/dev/null 2>&1 || true
-fi
 # The first pass can fail on the AppProject, which needs the custom resource definitions it creates.
 k apply --server-side --force-conflicts -k "$root/platform/argocd" >/dev/null 2>&1 || true
 k wait --for=condition=Established --timeout=120s crd/applications.argoproj.io crd/appprojects.argoproj.io >/dev/null
 k apply --server-side --force-conflicts -k "$root/platform/argocd" >/dev/null
+# The controller refuses to sync without server.secretkey in argocd-secret, which the API server
+# writes in a full install and the core install lacks. Random per cluster, kept out of git.
+if [[ -z "$(k -n argocd get secret argocd-secret -o jsonpath='{.data.server\.secretkey}')" ]]; then
+  key="$(head -c 32 /dev/urandom | base64)"
+  k -n argocd patch secret argocd-secret --type merge -p "{\"stringData\":{\"server.secretkey\":\"$key\"}}" >/dev/null
+  k -n argocd rollout restart statefulset/argocd-application-controller >/dev/null
+fi
 for d in $(k -n argocd get deployment -o name); do
   k -n argocd rollout status "$d" --timeout=300s
 done

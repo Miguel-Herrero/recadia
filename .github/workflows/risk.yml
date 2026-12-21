@@ -7,8 +7,10 @@ name: risk
 #
 # Trust: this half runs on pull_request with a read-only token and no secrets, so the pull
 # request's code never sits next to a write token. It still never runs that code: the classifier
-# and its rules are read from the base commit with `git show`. The result leaves as data (an
-# artifact) and risk-label.yml, which holds the permission to label, applies it.
+# and its rules are read from the base commit with `git show`. This run executes from the pull
+# request's own merge commit, so anything it says is the author's word: the label is for the job
+# summary only. risk-label.yml, which holds the permission to label, recomputes the label itself
+# and takes from here nothing but the pull request number.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -55,7 +57,6 @@ jobs:
 
           mkdir risk-result
           printf '%s\n' "$PR" >risk-result/pr
-          printf '%s\n' "$label" >risk-result/label
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: risk-result

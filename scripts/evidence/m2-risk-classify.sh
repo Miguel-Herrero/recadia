@@ -105,5 +105,6 @@ check_has() { # check_has <file> <pattern>...
   done
 }
 check_has "$wf" 'pull_request:' 'opened' 'synchronize' 'GITHUB_STEP_SUMMARY' 'SHADOW MODE'
-check_has "$lw" 'workflow_run' 'remove-label' 'add-label' 'SHADOW MODE'
+check_has "$lw" 'workflow_run' 'apply-label.sh' 'SHADOW MODE'
+check_has "$root/platform/risk/apply-label.sh" 'remove-label' 'add-label'
 exit $fail

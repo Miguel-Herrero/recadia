@@ -51,7 +51,7 @@ sed -i.bak '/recadia\/orders,/s/newTag: full/newTag: sync-check/' "$work/repo/$f
 rm "$work/repo/$f.bak"
 git -C "$work/repo" diff --stat
 git -C "$work/repo" -c user.name=evidence -c user.email=evidence@example.invalid commit -q -am "chore: release orders as sync-check"
-git -C "$work/repo" push -q origin HEAD:main
+git -C "$work/repo" push -q "git://127.0.0.1:$port/recadia.git" HEAD:refs/heads/main
 kill "$pf_pid"; pf_pid=""
 orders_image() { [[ "$(k get deployment orders -o jsonpath='{.spec.template.spec.containers[0].image}')" == recadia-orders:sync-check ]]; }
 wait_for 300 "Argo CD rolled orders out with recadia-orders:sync-check" orders_image

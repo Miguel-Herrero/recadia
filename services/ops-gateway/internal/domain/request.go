@@ -18,8 +18,9 @@ type Request struct {
 }
 
 var (
-	callerRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{1,63}$`)
-	purposeRE = regexp.MustCompile(`^(issue:[0-9]{1,9}|alert:[A-Za-z][A-Za-z0-9_]{1,99})$`)
+	callerRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{1,63}$`)
+	operationRE = regexp.MustCompile(`^[a-z][a-z0-9_]{1,63}$`)
+	purposeRE   = regexp.MustCompile(`^(issue:[0-9]{1,9}|alert:[A-Za-z][A-Za-z0-9_]{1,99})$`)
 )
 
 // CheckIdentity refuses a call that does not say who asks and what for. The purpose has a fixed
@@ -49,6 +50,11 @@ func (r Request) RecordableCaller() string { return recordable(r.Caller, callerR
 
 // RecordablePurpose is RecordableCaller for the purpose.
 func (r Request) RecordablePurpose() string { return recordable(r.Purpose, purposeRE) }
+
+// RecordableOperation returns the operation name if it has the shape of a name (lower-case words
+// with underscores), even when it is not in the catalog: a record that someone asked for "run_sql"
+// is what the audit log is for. A name of any other shape is free text and becomes Invalid.
+func (r Request) RecordableOperation() string { return recordable(r.Operation, operationRE) }
 
 func recordable(s string, re *regexp.Regexp) string {
 	if s == "" || re.MatchString(s) {

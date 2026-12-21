@@ -114,6 +114,9 @@ func TestUnknownOperationAndBadArgumentsAreAudited(t *testing.T) {
 	if _, err := r.gw.Call(context.Background(), req(domain.GetOrder, map[string]any{"order_id": "nope"})); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("no such order: %v", err)
 	}
+	if e := r.audit.Entries()[0]; e.Operation != "run_sql" {
+		t.Errorf("a well-formed unknown name must be recorded, got %q", e.Operation)
+	}
 	var got []string
 	for _, e := range r.audit.Entries() {
 		got = append(got, e.Outcome)

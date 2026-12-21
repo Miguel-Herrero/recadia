@@ -73,7 +73,7 @@ func (g *Gateway) Call(ctx context.Context, req domain.Request) (domain.Result, 
 		At:        start.UTC(),
 		Caller:    req.RecordableCaller(),
 		Purpose:   req.RecordablePurpose(),
-		Operation: recordableOperation(g.catalog, req.Operation),
+		Operation: req.RecordableOperation(),
 		Arguments: encodeArguments(req.Arguments),
 	}
 	res, err := g.run(ctx, req, &entry)
@@ -157,15 +157,6 @@ func metricOperation(c domain.Catalog, name string) string {
 		return name
 	}
 	return "unknown"
-}
-
-// recordableOperation keeps a name that is in the catalog and nothing else: a made-up name is free
-// text and must not reach the audit log or the logs.
-func recordableOperation(c domain.Catalog, name string) string {
-	if _, ok := c.Find(name); ok || name == "" {
-		return name
-	}
-	return domain.Invalid
 }
 
 func clean(s string, n int) string {

@@ -110,7 +110,7 @@ echo "  no rows; cut: $(ops_field "$body" "d['cut']['message']")"
 kill "$local_pid"; wait "$local_pid" 2>/dev/null || true; local_pid=""
 echo "  a limit can only be lowered: the same variables above the operation's own limit change nothing"
 local_gateway 18087 "$work" OPS_MAX_ROWS=100000 OPS_TIME_LIMIT=1h
-ops_field "$(curl -sf http://127.0.0.1:18087/v1/operations)" "[o['max_rows'] for o in d['operations']]" | grep -qx "$(ops_field "$catalog" "[o['max_rows'] for o in d['operations']]")" || fail "a cap above the limit loosened it"
+ops_field "$(curl -sf http://127.0.0.1:18087/v1/operations)" "[o['max_rows'] for o in d['operations']]" | grep -qxF "$(ops_field "$catalog" "[o['max_rows'] for o in d['operations']]")" || fail "a cap above the limit loosened it"
 kill "$local_pid"; wait "$local_pid" 2>/dev/null || true; local_pid=""
 
 echo

@@ -5,7 +5,8 @@
 set -euo pipefail
 k3d="${1:?usage: down.sh <k3d>}"
 cluster="${FULL_CLUSTER:-recadia-full}"
-if "$k3d" cluster list --no-headers 2>/dev/null | awk '{print $1}' | grep -qx "$cluster"; then
+clusters="$("$k3d" cluster list --no-headers 2>/dev/null | awk '{print $1}' || true)"
+if grep -qx "$cluster" <<<"$clusters"; then
   "$k3d" cluster delete "$cluster"
 else
   echo "full-down: no cluster $cluster"

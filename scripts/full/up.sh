@@ -44,7 +44,8 @@ set -a; source "${ENV_FILE:-$root/.env.example}"; set +a
 k() { kubectl --context "$ctx" "$@"; }
 
 echo "full-up: cluster $cluster ($k3s_image)"
-if "$k3d" cluster list --no-headers 2>/dev/null | awk '{print $1}' | grep -qx "$cluster"; then
+clusters="$("$k3d" cluster list --no-headers 2>/dev/null | awk '{print $1}' || true)"
+if grep -qx "$cluster" <<<"$clusters"; then
   echo "  already exists, reusing it"
   "$k3d" cluster start "$cluster" >/dev/null 2>&1 || true
 else

@@ -54,7 +54,8 @@ for infra in mysql redis-cache nats; do
   [[ "$(k get deployment "$infra" -o jsonpath='{.status.readyReplicas}')" -ge 1 ]]
   echo "  $infra ready"
 done
-k get deployment orders -o jsonpath='{.metadata.managedFields[*].manager}' | tr ' ' '\n' | grep -qx argocd-controller
+managers="$(k get deployment orders -o jsonpath='{.metadata.managedFields[*].manager}' | tr ' ' '\n')"
+grep -qx argocd-controller <<<"$managers" || { echo "  orders was not applied by argocd-controller"; exit 1; }
 echo "  the Deployments were applied by Argo CD (argocd-controller)"
 
 echo
@@ -107,6 +108,8 @@ echo "  $(ls docs/adr/0021-*.md)"
 echo
 echo "6) make down PROFILE=full removes the cluster:"
 make --no-print-directory down PROFILE=full
-if kubectl config get-contexts -o name 2>/dev/null | grep -qx "$ctx"; then echo "  the context $ctx is still there"; exit 1; fi
-if docker ps -a --format '{{.Names}}' | grep -q "^k3d-$cluster-"; then echo "  a container of $cluster is still there"; exit 1; fi
+contexts="$(kubectl config get-contexts -o name 2>/dev/null || true)"
+if grep -qx "$ctx" <<<"$contexts"; then echo "  the context $ctx is still there"; exit 1; fi
+containers="$(docker ps -a --format '{{.Names}}')"
+if grep -q "^k3d-$cluster-" <<<"$containers"; then echo "  a container of $cluster is still there"; exit 1; fi
 echo "  no cluster $cluster, no container"

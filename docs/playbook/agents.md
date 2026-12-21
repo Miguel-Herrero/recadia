@@ -13,7 +13,11 @@ After a batch of runs, `make docker-clean` gives back the disk their builds took
 
 With `PR`, the agent works on top of that pull request's branch. Its prompt adds the current
 description, the logs of the checks that failed on the last commit and the reviewers' comments,
-all marked as data. The runner pushes to the same branch and replaces the description; it
+all marked as data. The runner pushes to the same branch and replaces the description, but only
+with a complete one: all four sections, and every `make evidence AC=<id>` the current description
+names. Otherwise it pushes the commits, leaves the description as it was and posts the message as
+a comment saying why. A new run with an incomplete description opens no pull request. When a run
+stops, the comment lists the calls the harness refused. The runner
 refuses a pull request that is not the agent's own for that issue. This is how a `built-by:flow`
 pull request stays flow when CI or a reviewer finds something.
 

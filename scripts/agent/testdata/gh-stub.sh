@@ -24,7 +24,9 @@ case "$1 $2" in
   "pr create")
     cp "$(body_file "$@")" "$GH_STUB_DIR/pr-body.md"
     echo "https://example.invalid/pull/900" ;;
-  "pr comment") cp "$(body_file "$@")" "$GH_STUB_DIR/pr-comment.md" ;;
+  "pr comment")
+    cp "$(body_file "$@")" "$GH_STUB_DIR/pr-comment.md"
+    cat "$(body_file "$@")" >>"$GH_STUB_DIR/pr-comments-all.md" ;;
   "issue comment") cp "$(body_file "$@")" "$GH_STUB_DIR/issue-comment.md" ;;
   *) echo "gh stub: unexpected call: $*" >&2; exit 64 ;;
 esac

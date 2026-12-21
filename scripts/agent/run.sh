@@ -146,7 +146,7 @@ final="$(DECISIONS="$run_dir/decisions-before.md" perl -CSD -Mutf8 -e '
 commits="$(git -C "$worktree" rev-list --count "$base..HEAD")"
 
 # 5. Decide: a pull request, or a stop with its reason.
-outcome=pr reason=""
+outcome=pr reason="" guard=""
 if [[ -e "$run_dir/timed-out" ]]; then
   outcome=stopped reason="the run hit its time budget ($AGENT_MAX_MINUTES minutes)"
 elif [[ "$runner_status" -ne 0 ]]; then
@@ -157,6 +157,26 @@ elif [[ "$commits" -eq 0 ]]; then
   outcome=stopped reason="the agent made no commit"
 elif git -C "$worktree" log --format=%B "$base..HEAD" | grep -Eiq 'co-authored-by|generated with|claude\.ai/code'; then
   outcome=stopped reason="a commit message carries AI attribution, which the repository forbids"
+else
+  # Only a complete description may be published: on a continued run it replaces the whole one,
+  # and CI reads the evidence names from it.
+  incomplete=""
+  for heading in "What and why" "How it was verified" "Post-deploy prediction" "Risk"; do
+    grep -qE "^## $heading[[:space:]]*\$" <<<"$final" || incomplete+="${incomplete:+, }## $heading"
+  done
+  [[ -z "$incomplete" ]] || incomplete="the final message is not a complete description (missing: $incomplete)"
+  if [[ -z "$incomplete" && -n "$pr" ]]; then
+    lost="$(jq -r '.body // ""' <<<"$pr_json" | { grep -oE 'make evidence AC=[a-z0-9-]+' || true; } | sort -u |
+      while read -r line; do grep -qF "$line" <<<"$final" || echo "\`$line\`"; done | paste -sd, - | sed 's/,/, /g')"
+    [[ -z "$lost" ]] || incomplete="the final message drops evidence the current description names: $lost"
+  fi
+  if [[ -n "$incomplete" ]]; then
+    if [[ -z "$pr" ]]; then
+      outcome=stopped reason="$incomplete, so no pull request was opened"
+    else
+      guard="$incomplete"
+    fi
+  fi
 fi
 
 pr_url=""
@@ -172,7 +192,15 @@ if [[ "$outcome" == pr ]]; then
     fi
   } >"$body"
   git -C "$worktree" push --quiet "$remote" "HEAD:refs/heads/$push_to"
-  if [[ -z "$pr" ]]; then
+  if [[ -n "$guard" ]]; then
+    pr_url="$(jq -r .url <<<"$pr_json")"
+    {
+      printf 'The %s agent pushed its commits, but the description was not updated: %s.\n\n' "$agent" "$guard"
+      printf 'The description is exactly as it was. Its last message follows, as a comment:\n\n%s\n' "$final"
+    } >"$run_dir/guard-comment.md"
+    gh pr comment "$pr" --body-file "$run_dir/guard-comment.md" >/dev/null
+    log "commits pushed to $pr_url; description left as it was: $guard"
+  elif [[ -z "$pr" ]]; then
     pr_url="$(gh pr create --draft --base "$base_branch" --head "$push_to" --title "$title" --body-file "$body")"
     log "opened $pr_url"
   else
@@ -218,6 +246,8 @@ fi
 {
   if [[ -z "$pr" ]]; then what="opening a pull request"; else what="updating this pull request"; fi
   printf 'The %s agent stopped without %s: %s\n\n' "$agent" "$what" "$reason"
+  refused="$(jq -r '(.refused_calls // [])[] | "~~~~\n\(.)\n~~~~\n"' "$runner_json")"
+  [[ -z "$refused" ]] || printf 'Calls the harness refused during the run, as they were sent:\n\n%s\n' "$refused"
   [[ -z "$final" ]] || printf '<details>\n<summary>Its last message</summary>\n\n%s\n\n</details>\n\n' "$final"
   cat "$summary"
 } >"$run_dir/stop-comment.md"

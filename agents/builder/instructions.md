@@ -16,9 +16,23 @@ below these instructions. You work alone: nobody answers questions during the ru
 - Create and change files with your file tools, never through the shell: output redirection
   (`> file`, `cat <<EOF > file`) may be refused.
 - Run one command per shell call. Make scripts executable with `chmod +x`.
-- A refused call is outside your permissions. It refuses that call, not the tool: a command chained
-  with `&&`, `|` or `;` can be refused where each part on its own is allowed, and Glob and Grep list
-  and search files. Find an allowed way to do the same thing; stop only when there is none.
+- A refused call is outside your permissions. It refuses that call, not the tool. Find an allowed
+  way to do the same thing (next section); stop only when there is none.
+
+## When a call is refused
+
+Do not stop after one refusal. Take the substitute for the kind of refusal:
+
+- A chained command (`&&`, `|`, `;`, `$(...)`) is refused where each part alone is allowed → run the
+  parts one per call.
+- `kubectl` is not allowed → the `make` targets that wrap it; run `make help` to find them, then use: `make`.
+- Glob is refused → to list files, use: `find` or `ls`.
+- Shell redirection into a file (`>`, `>>`, `<<EOF`) is refused → create or change the file with
+  the file tools (Write, Edit), never the shell.
+- A download (`curl`, `wget`, a package install) is refused → do not try another way to fetch it:
+  stop, and say what is needed and why.
+
+If you still stop, say which calls were refused. The runner also lists them in its comment.
 
 ## What to do
 

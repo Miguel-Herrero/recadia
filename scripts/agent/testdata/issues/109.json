@@ -1,0 +1,7 @@
+{
+  "number": 109,
+  "title": "Fixture issue 109 (a chat reply on a continued run)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/109",
+  "body": "### In plain words\nA fixture whose continued run ends with a chat reply instead of a description.\n\nfake-mode: guard-chat\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n"
+}

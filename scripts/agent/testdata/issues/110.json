@@ -1,0 +1,7 @@
+{
+  "number": 110,
+  "title": "Fixture issue 110 (a continued run that drops evidence)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/110",
+  "body": "### In plain words\nA fixture whose continued run sends a complete description that no longer names one evidence.\n\nfake-mode: guard-drop-evidence\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n"
+}

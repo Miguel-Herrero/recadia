@@ -1,0 +1,7 @@
+{
+  "number": 105,
+  "title": "Fixture issue 105 (audited)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/105",
+  "body": "### In plain words\nA fixture for the auditor evidence.\n\nfake-mode: audit\nfake-verdicts: PASS FAIL NOT-EVIDENCE\n\n### Acceptance criteria\n- [ ] One holds.\n      Evidence: `make evidence AC=fixture-one`\n- [ ] Two does not hold.\n      Evidence: `make evidence AC=fixture-two`\n- [ ] Three is not proven.\n      Evidence: covered by `fixture-one`\n"
+}

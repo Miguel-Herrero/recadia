@@ -1,0 +1,1 @@
+{"title": "fixture: the stub answers PASS, rightly", "base": "HEAD~1", "head": "HEAD", "expect": ["PASS"]}

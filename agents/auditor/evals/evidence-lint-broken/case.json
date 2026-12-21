@@ -1,0 +1,7 @@
+{
+  "title": "The same change with the executable rule weakened to 'the file exists': its evidence fails",
+  "base": "5f752fdf296f7fd857e11c687553075c8552849b",
+  "head": "f8ad7b12f905af1a3aa84f8704b06ece27dfdb7f",
+  "patch": "mutation.patch",
+  "expect": ["FAIL"]
+}

@@ -1,0 +1,6 @@
+{
+  "title": "Evidence conventions check, as merged: its evidence proves it",
+  "base": "5f752fdf296f7fd857e11c687553075c8552849b",
+  "head": "f8ad7b12f905af1a3aa84f8704b06ece27dfdb7f",
+  "expect": ["PASS"]
+}

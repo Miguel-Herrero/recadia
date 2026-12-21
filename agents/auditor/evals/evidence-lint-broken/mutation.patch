@@ -1,0 +1,11 @@
+--- a/scripts/evidence-lint.sh
++++ b/scripts/evidence-lint.sh
+@@ -21,7 +21,7 @@
+   if [[ ! "$name" =~ ^[a-z0-9][a-z0-9-]*\.sh$ ]]; then
+     report "$name" "file name is not <id>.sh with an id of lowercase letters, digits and dashes" id
+   fi
+-  [[ -x "$f" ]] || report "$name" "not executable (chmod +x)" executable
++  [[ -e "$f" ]] || report "$name" "not executable (chmod +x)" executable
+   head -n 5 "$f" | grep -Eq '^# AC: *[^ ]' ||
+     report "$name" "no '# AC: <what it proves>' comment in the first five lines" ac-comment
+ done

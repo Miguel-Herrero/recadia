@@ -12,7 +12,7 @@ agents/<name>/
 agents/runners/     one adapter per harness
 ```
 
-Agents today: `builder`. Planned: `reviewer-<concern>` (shadow first), `auditor` (blind evidence
-re-run), `triage`, `fixer` and `learner`.
+Agents today: `builder` and `auditor` (blind evidence re-run: `make agent AGENT=auditor PR=<n>`).
+Planned: `reviewer-<concern>` (shadow first), `triage`, `fixer` and `learner`.
 
 Every run records `model` and `harness`. No agent output carries AI attribution.

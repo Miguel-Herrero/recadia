@@ -1,0 +1,85 @@
+# The auditor's contract. It reads and runs; it never edits, commits, pushes or labels.
+# It is not given the pull request's description, comments or the builder's run record
+# (scripts/agent/audit.sh decides what goes into its prompt). Checked by `make agents-check`.
+name: auditor
+description: Re-runs the evidence of a pull request's issue without reading the builder's claims, and gives each acceptance criterion PASS, FAIL or NOT-EVIDENCE.
+instructions: instructions.md
+
+# Started by hand (make agent AGENT=auditor PR=<n>); no label starts it yet.
+trigger:
+  labels: []
+
+model:
+  default: claude-sonnet-5-5
+
+budget:
+  max_usd: 5
+  max_minutes: 45
+
+tools:
+  # Read only: no Edit, no Write. Evidence scripts keep their own output in .evidence/.
+  files: [read]
+  shell:
+    allow:
+      - make
+      - go
+      - docker
+      - git status
+      - git diff
+      - cd
+      - pwd
+      - ls
+      - cat
+      - head
+      - tail
+      - wc
+      - grep
+      - find
+      - awk
+      - sort
+      - uniq
+      - diff
+      - test
+      - jq
+      - tr
+      - cut
+      - basename
+      - dirname
+      - shellcheck
+    deny:
+      - git push
+      - git commit
+      - git add
+      - git restore
+      - git rm
+      - git mv
+      - git checkout
+      - git switch
+      - git reset
+      - git log
+      - git show
+      - git remote
+      - git config
+      - gh
+      - curl
+      - wget
+      - ssh
+      - sudo
+      - security
+      - rm
+      - mv
+      - cp
+      - sed
+      - tee
+
+# The runner posts the verdict. The agent never holds a GitHub credential.
+github: none
+
+cannot:
+  - edit or write any file
+  - commit or push to any branch
+  - add or remove labels
+  - comment on issues or pull requests
+  - merge a pull request
+  - read the pull request's description or comments, or the builder's run record
+  - read credentials

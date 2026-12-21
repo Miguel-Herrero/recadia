@@ -36,22 +36,11 @@ log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die() { log "error: $*"; exit 1; }
 gh() { command "$gh_cmd" "$@"; }
 
+# shellcheck source=scripts/agent/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
 # 1. The kill switch comes before anything else: no worktree, no branch, no runner.
-# Either place can pause agents; neither can override the other. An unset
-# variable means on; one that cannot be read means off.
-lower() { tr '[:upper:]' '[:lower:]'; }
-for name in AGENTS_ENABLED "AGENT_${upper}_ENABLED"; do
-  if [[ "$(lower <<<"${!name:-}")" == false ]]; then
-    log "$name is false in the environment: agents are paused, nothing was done"; exit 3
-  fi
-  if out="$(gh variable get "$name" 2>&1)"; then
-    if [[ "$(lower <<<"$out")" == false ]]; then
-      log "$name is false in the repository: agents are paused, nothing was done"; exit 3
-    fi
-  elif ! grep -qi 'not found' <<<"$out"; then
-    log "cannot read the repository variable $name ($out): not starting (fail closed)"; exit 3
-  fi
-done
+agent_kill_switch
 
 [[ -f "$contract" ]] || die "no contract: agents/$agent/agent.yaml"
 [[ -x "$runners/$runner.sh" ]] || die "no runner: $runners/$runner.sh"
@@ -121,22 +110,9 @@ log "run $run_id: $agent on #$issue${pr:+ (continuing #$pr)} with $runner ($mode
   [[ -z "$pr" ]] || pr_context
 } >"$run_dir/prompt.md"
 
-# 4. The agent runs with a scrubbed environment: no GitHub token or config, no
-#    SSH agent, no git credential helper, and git refuses to push anywhere.
+# 4. The agent runs with a scrubbed environment (see lib.sh).
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-agent_env=(env -i
-  HOME="$HOME" USER="${USER:-}" PATH="$PATH" LANG="${LANG:-en_US.UTF-8}" TERM=dumb
-  TMPDIR="${TMPDIR:-/tmp}"
-  GH_CONFIG_DIR="$run_dir/no-gh-config"
-  GIT_TERMINAL_PROMPT=0
-  GIT_CONFIG_COUNT=3
-  GIT_CONFIG_KEY_0="remote.$remote.pushurl" GIT_CONFIG_VALUE_0="no-push://agents-cannot-push"
-  GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1=
-  GIT_CONFIG_KEY_2=core.sshCommand GIT_CONFIG_VALUE_2=false
-  RUN_DIR="$run_dir" WORKTREE="$worktree" PROMPT_FILE="$run_dir/prompt.md"
-  CONTRACT="$contract" AGENTCONTRACT="$tool" MODEL="$model" MAX_USD="$AGENT_MAX_USD"
-)
-[[ -z "${DOCKER_HOST:-}" ]] || agent_env+=(DOCKER_HOST="$DOCKER_HOST")
+agent_scrubbed_env
 
 runner_status=0
 "${agent_env[@]}" bash "$runners/$runner.sh" >"$run_dir/runner.log" 2>&1 &

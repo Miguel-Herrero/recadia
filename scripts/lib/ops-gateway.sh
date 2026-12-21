@@ -88,7 +88,7 @@ local_gateway() {
   [[ -x "$work/ops-gateway" ]] || (cd services/ops-gateway && GOWORK=off go build -o "$work/ops-gateway" ./cmd/ops-gateway)
   env OPS_READ_DSN="ops_reader:$OPS_READER_PASSWORD@tcp(127.0.0.1:$MYSQL_PORT)/" \
     OPS_AUDIT_DSN="ops_audit:$OPS_AUDIT_PASSWORD@tcp(127.0.0.1:$MYSQL_PORT)/recadia_ops" \
-    OPS_MASK_KEY="$OPS_MASK_KEY" HTTP_ADDR="127.0.0.1:$port" DRAIN_DELAY=0s SHUTDOWN_TIMEOUT=5s \
+    OPS_MASK_KEY="$OPS_MASK_KEY" HTTP_ADDR="127.0.0.1:$port" DRAIN_DELAY=1s SHUTDOWN_TIMEOUT=5s \
     "$@" "$work/ops-gateway" >>"$work/log-$port.json" 2>&1 &
   local_pid=$!
   for _ in $(seq 1 50); do curl -sf "http://127.0.0.1:$port/readyz" >/dev/null && return 0; sleep 0.2; done

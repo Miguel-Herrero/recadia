@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -229,6 +230,23 @@ func TestACatalogAndItsImplementationsMustMatch(t *testing.T) {
 	_, err = app.New(domain.DefaultCatalog()[:2], &fake.Reader{}, &fake.Audit{}, m, &fake.Metrics{}, time.Now, slog.Default())
 	if err == nil || !strings.Contains(err.Error(), domain.GetDispatchHistory) {
 		t.Errorf("err = %v; want the missing operation named", err)
+	}
+}
+
+func TestFreeTextInTheIdentityOrTheOperationNameIsNotRecorded(t *testing.T) {
+	r := newRig(t, domain.DefaultCatalog())
+	note := "call me on 555-0100"
+	for _, req := range []domain.Request{
+		{Caller: "agent:builder", Purpose: "issue:1 and " + note, Operation: domain.GetOrder},
+		{Caller: note, Purpose: "issue:1", Operation: domain.GetOrder},
+		{Caller: "agent:builder", Purpose: "issue:1", Operation: note},
+	} {
+		_, _ = r.gw.Call(context.Background(), req)
+	}
+	for _, e := range r.audit.Entries() {
+		if s := fmt.Sprintf("%+v", e); strings.Contains(s, "555-0100") {
+			t.Errorf("free text reached the audit entry: %s", s)
+		}
 	}
 }
 

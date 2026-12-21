@@ -71,9 +71,9 @@ func (g *Gateway) Call(ctx context.Context, req domain.Request) (domain.Result, 
 	start := g.now()
 	entry := domain.AuditEntry{
 		At:        start.UTC(),
-		Caller:    clean(req.Caller, maxNameLogged),
-		Purpose:   clean(req.Purpose, maxNameLogged),
-		Operation: clean(req.Operation, maxNameLogged),
+		Caller:    req.RecordableCaller(),
+		Purpose:   req.RecordablePurpose(),
+		Operation: recordableOperation(g.catalog, req.Operation),
 		Arguments: encodeArguments(req.Arguments),
 	}
 	res, err := g.run(ctx, req, &entry)
@@ -99,8 +99,9 @@ func (g *Gateway) run(ctx context.Context, req domain.Request, entry *domain.Aud
 	}
 	op, ok := g.catalog.Find(req.Operation)
 	if !ok {
-		return refuse(domain.OutcomeUnknownOperation, fmt.Errorf("%w: %q is not in the catalog (%s)",
-			domain.ErrUnknownOperation, clean(req.Operation, 60), strings.Join(g.catalog.Names(), ", ")))
+		err := fmt.Errorf("%w: the operation is not in the catalog (%s)",
+			domain.ErrUnknownOperation, strings.Join(g.catalog.Names(), ", "))
+		return refuse(domain.OutcomeUnknownOperation, err)
 	}
 	args, err := op.Parse(req.Arguments)
 	if err != nil {
@@ -156,6 +157,15 @@ func metricOperation(c domain.Catalog, name string) string {
 		return name
 	}
 	return "unknown"
+}
+
+// recordableOperation keeps a name that is in the catalog and nothing else: a made-up name is free
+// text and must not reach the audit log or the logs.
+func recordableOperation(c domain.Catalog, name string) string {
+	if _, ok := c.Find(name); ok || name == "" {
+		return name
+	}
+	return domain.Invalid
 }
 
 func clean(s string, n int) string {

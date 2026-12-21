@@ -40,6 +40,23 @@ func (r Request) CheckIdentity() error {
 	return nil
 }
 
+// Invalid is what the audit log and the logs keep in place of a caller or purpose that does not
+// have the allowed shape: it is free text the caller chose, and free text can carry personal data.
+const Invalid = "(invalid)"
+
+// RecordableCaller returns the caller if it has the allowed shape, empty if missing, else Invalid.
+func (r Request) RecordableCaller() string { return recordable(r.Caller, callerRE) }
+
+// RecordablePurpose is RecordableCaller for the purpose.
+func (r Request) RecordablePurpose() string { return recordable(r.Purpose, purposeRE) }
+
+func recordable(s string, re *regexp.Regexp) string {
+	if s == "" || re.MatchString(s) {
+		return s
+	}
+	return Invalid
+}
+
 // Cut says an answer was stopped at a limit.
 type Cut struct {
 	// By is "rows" or "time".

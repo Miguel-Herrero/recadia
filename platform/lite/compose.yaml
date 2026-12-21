@@ -196,6 +196,37 @@ services:
       retries: 20
       start_period: 5s
 
+  # Plays a simulated evening against the services above when asked (`make sim SCENARIO=<name>`),
+  # and otherwise idles. It creates orders: it has no business anywhere real customers are.
+  city-sim:
+    profiles: [services]
+    build: ../../services/city-sim
+    image: recadia-city-sim:lite
+    environment:
+      ORDERS_URL: http://orders:8080
+      COURIER_LOCATION_URL: http://courier-location:8080
+      DISPATCH_URL: http://dispatch:8080
+      NATS_URL: nats://nats:4222
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+      DRAIN_DELAY: 1s
+      SHUTDOWN_TIMEOUT: 8s
+    ports:
+      - "127.0.0.1:${CITY_SIM_HTTP_PORT:-8083}:8080"
+    depends_on:
+      nats: {condition: service_healthy}
+      lgtm: {condition: service_healthy}
+      orders: {condition: service_healthy}
+      courier-location: {condition: service_healthy}
+      dispatch: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
+
 volumes:
   mysql-data:
   redis-queue-data:

@@ -1,0 +1,21 @@
+{
+  "name": "dinner-peak",
+  "description": "A dinner peak in one city at 1/20 of company scale: demand climbs from 20:00, is highest about 21:00 and falls after 22:00. About 280 orders and 56 couriers, played in 10 minutes.",
+  "city": "madrid",
+  "seed": 20261220,
+  "duration": "2h30m",
+  "scale": 0.05,
+  "speed": 15,
+  "demand": [
+    {"at": "0s",    "level": 0.3},
+    {"at": "30m",   "level": 0.8},
+    {"at": "1h",    "level": 1.0},
+    {"at": "1h50m", "level": 0.85},
+    {"at": "2h30m", "level": 0.25}
+  ],
+  "checks": {
+    "first_offer_within": "30s",
+    "first_offer_share": 0.99,
+    "min_orders": 150
+  }
+}

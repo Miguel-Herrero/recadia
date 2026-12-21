@@ -66,7 +66,11 @@ echo "  the new version was seen on 1, 5 and 10 pods of 10: the 10%, 50% and 100
 
 echo
 echo "4) every pod runs the new image, and the stable ReplicaSet is the new one:"
-images=$(k get pods -l app.kubernetes.io/name=orders --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}')
+pod_images() { k get pods -l app.kubernetes.io/name=orders --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}'; }
+only_new() { [[ "$(pod_images | grep -c .)" -eq 10 && "$(pod_images | sort -u)" == recadia-orders:canary-ok ]]; }
+# pods of the old ReplicaSet being deleted still report Running: wait for them to be gone, then stay strict
+wait_for 120 "10 running pods, all on the new image" only_new || true
+images=$(pod_images)
 echo "$images" | sort | uniq -c | sed 's/^/  /'
 [[ "$(echo "$images" | grep -c .)" -eq 10 ]]
 [[ "$(echo "$images" | sort -u)" == recadia-orders:canary-ok ]]

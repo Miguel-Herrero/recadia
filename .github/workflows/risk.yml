@@ -1,0 +1,61 @@
+name: risk
+
+# SHADOW MODE. This job labels every pull request risk:low, risk:medium or risk:high and writes
+# the reasons in the job summary. Nothing (merge, review, auto-merge) depends on the label yet.
+# What must be true before anything may act on it: docs/playbook/risk-tiers.md, "Shadow mode".
+#
+# Trust: the job runs on pull_request_target, so it has a write token, and therefore it never
+# checks out or runs the pull request's code. The classifier comes from the base branch; the
+# pull request's commits are fetched as git data only and read with `git diff` / `git show`.
+# Only the author-controlled number reaches a script, through an environment variable.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: risk-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write # labels on a pull request
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: # the base branch, because this is pull_request_target
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Fetch the pull request as data
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/${PR}/head:refs/risk/head"
+      - name: Classify and label (shadow mode)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          out="$(platform/risk/classify.sh "$BASE_SHA" refs/risk/head)"
+          label="$(head -1 <<<"$out")"
+          {
+            echo "## $label"
+            echo
+            echo "**Shadow mode:** this label is informational. Nothing depends on it yet."
+            echo
+            tail -n +2 <<<"$out"
+          } >>"$GITHUB_STEP_SUMMARY"
+          echo "$out"
+
+          # Exactly one risk label: drop the others, then add this one.
+          for other in risk:low risk:medium risk:high; do
+            [[ "$other" == "$label" ]] && continue
+            gh pr edit "$PR" --remove-label "$other" >/dev/null 2>&1 || true
+          done
+          gh pr edit "$PR" --add-label "$label"

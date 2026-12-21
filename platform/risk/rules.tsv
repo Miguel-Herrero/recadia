@@ -1,0 +1,26 @@
+# Risk rules (docs/playbook/risk-tiers.md). Read by platform/risk/classify.sh.
+# Changing this file is itself risk:high (rule risk-rules below).
+#
+# Columns, separated by TABs:  class  id  extended-regex (matched against the repo-relative path)  reason
+#   high       a file matching this is enough for risk:high
+#   low        a change whose files ALL match a low (or are a plain dependency bump) can be risk:low
+#   uncounted  lines in matching files do not count towards the size bump (generated, lockfile, fixture)
+# A new module dependency is not a path rule: classify.sh finds it by comparing go.mod files.
+
+high	agent-config	^(agents/|scripts/agent/|\.claude/|AGENTS\.md$|CLAUDE\.md$|docs/playbook/ai-sdlc\.md$)|(^|/)evals?/	Agent instructions, permissions, runners or evals
+high	ci-deploy-config	^(\.github/|gitops/|renovate\.json$)|(^|/)Dockerfile$	CI, workflow, image or deploy configuration
+high	schema-migration	(^|/)migrations/|^platform/atlas/	Schema migrations
+high	alerts-slo	^platform/alerts/	Alert rules and SLOs
+high	risk-rules	^platform/risk/	The risk classifier's own rules
+high	cluster-policy	(^|/)(kyverno|network-?polic(y|ies))(/|[._-])	Kyverno or network policies
+high	money	(^|/)(ledger|billing|invoic[a-z]*|payments?|charges?)(/|[._-]|$)	Money, ledger or invoicing code
+high	auth	(^|/)(auth[a-z]*|sessions?|webhooks?)(/|[._-]|$)	Authentication, authorisation, session or webhook-verification code
+high	public-api	\.proto$|(^|/)openapi[^/]*\.(ya?ml|json)$	Public API contract
+
+low	docs	^docs/|\.md$|^mkdocs\.yml$|^(LICENSE|NOTICE)$	Documentation only
+low	tests	(^|/)testdata/|_test\.go$|^scripts/evidence/	Tests and evidence only
+low	dashboards	^platform/observability/(grafana/)?dashboards/	Dashboards
+
+uncounted	lockfile	(^|/)(go\.sum|go\.work\.sum|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|[^/]*\.lock)$	Lockfile
+uncounted	generated	\.pb\.go$|_gen\.go$|\.gen\.go$|^platform/observability/grafana/dashboards/	Generated file
+uncounted	fixture	(^|/)(testdata|fixtures?)/	Fixture

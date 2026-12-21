@@ -34,6 +34,15 @@ data, and the next `make up` makes a new one.
 
 ## Services and alert rules
 
+A second `make up` with nothing changed recreates no container. `platform/lite/build.sh` builds a
+service's image only when the files of its build context changed (or the image is gone), because a
+cached rebuild gives an image a new ID (measured in CI) and compose recreates a container whose
+image ID moved. `make evidence AC=lite-up-idempotent` proves it.
+
+Known limit: `build.sh` fingerprints a build context by file content and does not read
+`.dockerignore`. A change to an ignored file therefore triggers a cached rebuild and recreates that
+service, which is harmless but not minimal.
+
 `make up` also builds and starts the services (compose profile `services`) once the infrastructure is
 healthy and the migrations of every `services/*/migrations` are applied: today `orders`, on
 <http://127.0.0.1:8080> (`/readyz`), gRPC on 9090 (`ORDERS_HTTP_PORT`, `ORDERS_GRPC_PORT`), and

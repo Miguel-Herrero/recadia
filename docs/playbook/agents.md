@@ -171,7 +171,7 @@ for the cluster. Useful tools: `pods_list_in_namespace` (`namespace: recadia`), 
 ## Looking at orders and dispatch (the ops gateway)
 
 To find out what happened to an order, an agent asks the ops gateway
-([ADR 0023](../adr/0023-ops-gateway.md)), started by `make up`. It answers a short catalog of named,
+([ADR 0024](../adr/0024-ops-gateway.md)), started by `make up`. It answers a short catalog of named,
 read-only questions, with personal data masked, and writes every call down. The agent never holds a
 database password. The builder is not connected to it yet: that is a change to its contract.
 

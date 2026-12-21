@@ -1,4 +1,4 @@
-# The ops gateway for agents (ADR 0023): named, read-only questions over orders and dispatch, as
+# The ops gateway for agents (ADR 0024): named, read-only questions over orders and dispatch, as
 # HTTP and MCP. In the lite profile it reads with a MySQL account that can only select the columns
 # it needs; the clusters of this repository are disposable and have only the root account, so here
 # it connects as root. Only SELECT statements written in the code reach the database, and

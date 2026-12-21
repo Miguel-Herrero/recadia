@@ -1,4 +1,4 @@
--- The two MySQL accounts of the ops gateway (docs/adr/0023-ops-gateway.md). Applied as root after
+-- The two MySQL accounts of the ops gateway (docs/adr/0024-ops-gateway.md). Applied as root after
 -- the migrations of orders, dispatch and the gateway, by platform/lite/ops-gateway-init.sh with the
 -- placeholders replaced, and by the adapter tests. Safe to run again.
 --

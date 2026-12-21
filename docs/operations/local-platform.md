@@ -57,7 +57,7 @@ scenario plays: open it in a browser before `make sim SCENARIO=evening-smoke`
 ([ADR 0017](../adr/0017-city-view-service.md)). Its tiles come from the internet, so the map needs it;
 the rest of the profile does not. `ops-gateway`, on <http://127.0.0.1:8085> (`OPS_GATEWAY_PORT`), is how
 agents look at orders and dispatch ([how](../playbook/agents.md#looking-at-orders-and-dispatch-the-ops-gateway),
-[ADR 0023](../adr/0023-ops-gateway.md)); `make up` creates its two MySQL accounts, one that only reads and
+[ADR 0024](../adr/0024-ops-gateway.md)); `make up` creates its two MySQL accounts, one that only reads and
 one that only adds to its audit log, whose passwords and masking key are in `.env.example`.
 Orders left open by earlier runs compete with a new run for couriers and distort its first-offer times,
 so the two sim evidence scripts refuse a running stack where dispatch still holds open orders: run

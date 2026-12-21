@@ -9,7 +9,7 @@ import (
 // Request is one call, however it arrived (HTTP or MCP).
 type Request struct {
 	// Caller is who asks: an agent or a person, as "agent:builder". It is claimed, not proven: real
-	// identity is a later issue (ADR 0023).
+	// identity is a later issue (ADR 0024).
 	Caller string
 	// Purpose is the issue or alert the call acts for: "issue:85" or "alert:ServiceDown".
 	Purpose   string

@@ -256,11 +256,11 @@ services:
       retries: 20
       start_period: 5s
 
-  # The ops gateway for agents (ADR 0023): named, read-only questions over orders and dispatch,
+  # The ops gateway for agents (ADR 0024): named, read-only questions over orders and dispatch,
   # masked and audited, as HTTP (/v1/operations) and as MCP (/mcp). It reads the services' databases
   # with an account that can select only the columns it needs, and writes its audit log with another
   # that can only insert; `make up` creates both (platform/lite/ops-gateway-init.sh). Published on the
-  # loopback only: the caller it is told is not proven (ADR 0023).
+  # loopback only: the caller it is told is not proven (ADR 0024).
   ops-gateway:
     profiles: [services]
     build: ../../services/ops-gateway

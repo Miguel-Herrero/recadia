@@ -2,7 +2,7 @@
 
 How agents look at orders and dispatch: a short catalog of named, read-only operations, with
 personal data masked, a caller and a purpose on every call, and an audit log. Offered as HTTP and as
-MCP from the same catalog. Owner: Platform. Design and limits: [ADR 0023](../../docs/adr/0023-ops-gateway.md);
+MCP from the same catalog. Owner: Platform. Design and limits: [ADR 0024](../../docs/adr/0024-ops-gateway.md);
 how an agent connects: [docs/playbook/agents.md](../../docs/playbook/agents.md#looking-at-orders-and-dispatch-the-ops-gateway).
 
 | Where | What it shows |

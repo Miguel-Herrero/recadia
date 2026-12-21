@@ -21,6 +21,9 @@ groups:
       - record: recadia:service_expected:info
         expr: vector(1)
         labels: {job: city-sim, team: logistics}
+      - record: recadia:service_expected:info
+        expr: vector(1)
+        labels: {job: city-view, team: logistics}
 
   - name: service-down
     rules:

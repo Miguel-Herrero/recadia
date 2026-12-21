@@ -7,7 +7,7 @@ systems break.
 
 | Team | Owns | Cares about |
 |---|---|---|
-| **Logistics** | `orders`, `dispatch`, `courier-location`, `tracking`, `city-sim` | Orders reaching customers on time; courier utilisation |
+| **Logistics** | `orders`, `dispatch`, `courier-location`, `tracking`, `city-sim`, `city-view` | Orders reaching customers on time; courier utilisation |
 | **Marketplace** | `catalog`, `pricing`, `notifications` | Merchants online and visible; fair delivery fees |
 | **Payments** | `checkout`, `payments`, `ledger`, `risk` | Charged once, refunded correctly, ledger balanced, fraud low |
 | **Fiscal** | `invoicing` | Every invoice valid, numbered without gaps, on time |

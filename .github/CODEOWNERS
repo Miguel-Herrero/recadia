@@ -19,6 +19,7 @@
 /services/courier-location/    @Miguel-Herrero
 /services/tracking/            @Miguel-Herrero
 /services/city-sim/            @Miguel-Herrero
+/services/city-view/           @Miguel-Herrero
 
 # Marketplace
 /services/catalog/             @Miguel-Herrero

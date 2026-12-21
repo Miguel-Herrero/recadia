@@ -11,6 +11,7 @@
 /.github/                      @Miguel-Herrero
 /services/edge/                @Miguel-Herrero
 /services/identity/            @Miguel-Herrero
+/services/ops-gateway/         @Miguel-Herrero
 
 # Logistics
 /services/orders/              @Miguel-Herrero

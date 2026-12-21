@@ -15,6 +15,7 @@ resources:
   - ../../../../platform/k8s/base/services
   - migrations/orders.yaml
   - migrations/dispatch.yaml
+  - migrations/ops-gateway.yaml
   # Canary releases (ADR 0022): the analysis they share, and one Rollout per service that uses it.
   - ../../../../platform/rollouts/canary-vs-stable.yaml
   - rollouts/orders.yaml   # canary 1 of 2
@@ -24,6 +25,7 @@ images:
   - {name: ghcr.io/miguel-herrero/recadia/dispatch, newName: recadia-dispatch, newTag: full}
   - {name: ghcr.io/miguel-herrero/recadia/city-sim, newName: recadia-city-sim, newTag: full}
   - {name: ghcr.io/miguel-herrero/recadia/city-view, newName: recadia-city-view, newTag: full}
+  - {name: ghcr.io/miguel-herrero/recadia/ops-gateway, newName: recadia-ops-gateway, newTag: full}
 patches:
   # The images are only on the node: never pull them.
   - target: {kind: Deployment, labelSelector: "app.kubernetes.io/part-of=recadia"}
@@ -62,6 +64,16 @@ patches:
         path: /spec/template/spec/containers/0/resources/requests
         value: {cpu: 10m, memory: 32Mi}
 configMapGenerator:
+  - name: migrations-ops-gateway
+    files:
+      - ../../../../services/ops-gateway/migrations/20261221000001_create_audit_log.sql
+      - ../../../../services/ops-gateway/migrations/atlas.sum
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        argocd.argoproj.io/hook: PreSync
+        argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+        argocd.argoproj.io/sync-wave: "-1"
   - name: migrations-orders
     files:
       - ../../../../services/orders/migrations/20261220000001_create_orders.sql

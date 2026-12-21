@@ -256,6 +256,36 @@ services:
       retries: 20
       start_period: 5s
 
+  # The ops gateway for agents (ADR 0023): named, read-only questions over orders and dispatch,
+  # masked and audited, as HTTP (/v1/operations) and as MCP (/mcp). It reads the services' databases
+  # with an account that can select only the columns it needs, and writes its audit log with another
+  # that can only insert; `make up` creates both (platform/lite/ops-gateway-init.sh). Published on the
+  # loopback only: the caller it is told is not proven (ADR 0023).
+  ops-gateway:
+    profiles: [services]
+    build: ../../services/ops-gateway
+    image: recadia-ops-gateway:lite
+    environment:
+      OPS_READ_DSN: ops_reader:${OPS_READER_PASSWORD:?set in .env}@tcp(mysql:3306)/
+      OPS_AUDIT_DSN: ops_audit:${OPS_AUDIT_PASSWORD:?set in .env}@tcp(mysql:3306)/recadia_ops
+      OPS_MASK_KEY: ${OPS_MASK_KEY:?set in .env}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      DRAIN_DELAY: 1s
+      SHUTDOWN_TIMEOUT: 8s
+    ports:
+      - "127.0.0.1:${OPS_GATEWAY_PORT:-8085}:8080"
+    depends_on:
+      mysql: {condition: service_healthy}
+      lgtm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
+
   # Ships the stdout of every container of this project to Loki, labelled by compose service: the
   # services write JSON logs to stdout only, so without it Loki would be empty (ADR 0018). It reads
   # them through the Docker socket, which is root-equivalent on the VM: nothing but this container

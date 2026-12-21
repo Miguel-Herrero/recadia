@@ -24,6 +24,9 @@ groups:
       - record: recadia:service_expected:info
         expr: vector(1)
         labels: {job: city-view, team: logistics}
+      - record: recadia:service_expected:info
+        expr: vector(1)
+        labels: {job: ops-gateway, team: platform}
 
   - name: service-down
     rules:

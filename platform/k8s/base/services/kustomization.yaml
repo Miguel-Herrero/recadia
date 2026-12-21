@@ -8,3 +8,4 @@ resources:
   - dispatch.yaml
   - city-sim.yaml
   - city-view.yaml
+  - ops-gateway.yaml

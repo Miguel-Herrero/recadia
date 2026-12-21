@@ -40,7 +40,7 @@ if git grep -nIF -e "$OBS_MCP_TOKEN" -e 'glsa_' -- . ':!scripts/evidence/m2-obs-
   echo "  a Grafana service account token is in a tracked file"; exit 1
 fi
 git check-ignore -q platform/lite/.state/obs-mcp.env || { echo "  platform/lite/.state/obs-mcp.env is not git-ignored"; exit 1; }
-[[ $(stat -f '%Lp' platform/lite/.state/obs-mcp.env 2>/dev/null || stat -c '%a' platform/lite/.state/obs-mcp.env) == 600 ]] \
+[[ -n $(find platform/lite/.state/obs-mcp.env -maxdepth 0 -perm 600) ]] \
   || { echo "  the token file is not mode 600"; exit 1; }
 echo "  no tracked file holds it; the token file is ignored and mode 600"
 

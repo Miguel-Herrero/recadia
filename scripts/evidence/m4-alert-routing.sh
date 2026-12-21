@@ -8,7 +8,17 @@ MP="http://127.0.0.1:${MAILPIT_UI_PORT:-8025}"
 RUNBOOK="https://miguel-herrero.github.io/recadia/runbooks/service-down/"
 trap 'lite_compose start orders >/dev/null 2>&1 || true; curl -sf -X DELETE "$MP/api/v1/messages" >/dev/null 2>&1 || true' EXIT
 
-fail() { echo "FAIL: $*"; exit 1; }
+# On any failure, print the newest messages as Mailpit stored them (headers and MIME parts), so the log shows what was sent.
+dump_raw() {
+  echo "---- raw messages in Mailpit ----"
+  curl -sf "$MP/api/v1/messages?limit=5" | python3 -c '
+import json, sys, urllib.request
+mp = sys.argv[1]
+for m in json.load(sys.stdin)["messages"]:
+    print("== " + m["ID"] + " | " + m["Subject"])
+    print(urllib.request.urlopen(mp + "/api/v1/message/" + m["ID"] + "/raw").read().decode("utf-8", "replace"))' "$MP" 2>&1 || echo "(could not read Mailpit)"
+}
+fail() { echo "FAIL: $*"; dump_raw; exit 1; }
 wait_for() { # <description> <timeout seconds> <command...>
   local what="$1" limit="$2"; shift 2
   local start=$SECONDS
@@ -20,22 +30,22 @@ wait_for() { # <description> <timeout seconds> <command...>
 }
 mails() { curl -sf "$MP/api/v1/messages" | python3 -c 'import json,sys; print(json.load(sys.stdin)["messages_count"])'; }
 # The helpers filter subjects themselves: Mailpit's search tokenises "[FIRING:1]" in ways a bare word may not match.
-mail_with() { # <subject fragment>: prints the text of the newest message whose subject has it, else nothing
+mail_with() { # <subject fragment>...: prints the text of the newest message whose subject has all of them, else nothing
   curl -sf "$MP/api/v1/messages?limit=500" | python3 -c '
 import json, sys, urllib.request
-mp, frag = sys.argv[1:3]
+mp, frags = sys.argv[1], sys.argv[2:]
 for m in json.load(sys.stdin)["messages"]:
-    if frag in m["Subject"]:
+    if all(f in m["Subject"] for f in frags):
         print(json.load(urllib.request.urlopen(mp + "/api/v1/message/" + m["ID"]))["Text"])
-        break' "$MP" "$1"
+        break' "$MP" "$@"
 }
 count_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c 'import json,sys; print(sum(1 for m in json.load(sys.stdin)["messages"] if sys.argv[1] in m["Subject"]))' "$1"; }
 subject_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c '
 import json, sys
 for m in json.load(sys.stdin)["messages"]:
-    if sys.argv[1] in m["Subject"]:
+    if all(f in m["Subject"] for f in sys.argv[1:]):
         print(m["Subject"])
-        break' "$1"; }
+        break' "$@"; }
 # post_alert <job> <instance> <starts-at> [ends-at]: an alert shaped like ServiceDown's
 post_alert() {
   python3 - "$AM" "$RUNBOOK" "$@" <<'PY'
@@ -65,12 +75,13 @@ start=$SECONDS
 post_alert evidence-probe a "$(now)"
 wait_for "a message about ServiceDown arrived" 120 '[[ $(count_with ServiceDown) -ge 1 ]]'
 (( SECONDS - start <= 120 )) || fail "took longer than two minutes"
-body=$(mail_with 'FIRING')
+body=$(mail_with 'FIRING' 'ServiceDown' 'evidence-probe')
+[[ -n $body ]] || fail "the ServiceDown message has an empty text part"
 echo "$body" | sed 's/^/    | /'
 for want in "ServiceDown" "Severity: page" "Service: evidence-probe" "Runbook: $RUNBOOK"; do
   grep -qF "$want" <<<"$body" || fail "the message does not contain: $want"
 done
-subj=$(subject_with FIRING)
+subj=$(subject_with FIRING ServiceDown evidence-probe)
 echo "  subject: $subj"
 for want in ServiceDown page evidence-probe; do
   grep -qF "$want" <<<"$subj" || fail "the subject does not name alert, severity and service ($want missing)"
@@ -122,7 +133,8 @@ echo "5) when the alert resolves a second message says so:"
 for i in a b c d; do post_alert evidence-probe "$i" "$(ago 120)" "$(now)"; done
 post_alert evidence-other a "$(ago 120)" "$(now)"
 wait_for "a RESOLVED message arrived for each of the two services" 90 '[[ $(count_with RESOLVED) -ge 2 ]]'
-body=$(mail_with 'RESOLVED')
+body=$(mail_with 'RESOLVED' 'ServiceDown' 'evidence-probe')
+[[ -n $body ]] || fail "the resolution message has an empty text part"
 echo "$body" | sed 's/^/    | /'
 grep -q "RESOLVED: ServiceDown" <<<"$body" || fail "the resolution message does not name the alert"
 grep -qF "Service: evidence-probe" <<<"$body" || fail "the resolution message does not name the service"
@@ -139,7 +151,7 @@ fired=$SECONDS
 wait_for "its message names orders" 120 '[[ $(count_with "in orders") -ge 1 ]]'
 echo "  message ${SECONDS}s - ${fired}s after the alert fired"
 (( SECONDS - fired <= 120 )) || fail "the real alert took longer than two minutes to reach the mailbox"
-mail_with 'ServiceDown' | grep -qF "Runbook: $RUNBOOK" || fail "the real message has no runbook link"
+mail_with 'FIRING' 'ServiceDown' 'in orders' | grep -qF "Runbook: $RUNBOOK" || fail "the real message has no runbook link"
 lite_compose start orders >/dev/null
 wait_for "the resolution of the real alert is mailed" 420 '[[ $(count_with RESOLVED) -ge 1 ]]'
 

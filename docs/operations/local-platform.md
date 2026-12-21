@@ -103,6 +103,11 @@ after 60 s idle with no traffic:
 | `orders` | not measured | 6 MiB |
 | **Total** | **940 MiB** (without `orders`) | **1055 MiB** |
 
+With `alertmanager` added (CI run of `m0-lite-memory`, 2026-12-21, the whole stack with all services):
+`alertmanager` 15 MiB, `lgtm` 464 MiB, `mysql` 458 MiB, `s3` 42 MiB, `log-shipper` 42 MiB, `mailpit` 10 MiB,
+the five Recadia services 4 to 7 MiB each; **total 1084 MiB**. The table above predates it and
+`log-shipper`, `obs-mcp` and the other services, so its totals are not comparable with this one.
+
 The measurement includes the `services` profile, so it covers what `make up` runs. First measured on
 2026-12-19 (PR #13); the arm64 column was re-measured locally with `orders` on 2026-12-20, and the
 amd64 column is refreshed by the next CI run of the `lite` workflow. The services alone fit in a 2 GiB VM, but building images,

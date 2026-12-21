@@ -112,6 +112,24 @@ services:
       timeout: 3s
       retries: 20
 
+  # Routes the alerts of the lite Prometheus: an email in Mailpit per problem, and the firing alerts as
+  # JSON at /api/v2/alerts (what a triage agent reads). Loopback only; the API has no login.
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager", "--web.listen-address=:9093"]
+    ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
+    volumes:
+      - ./alertmanager.yaml:/etc/alertmanager/alertmanager.yaml:ro
+      - alertmanager-data:/alertmanager
+    depends_on:
+      mailpit: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
   # Services. Profile "services": `make up` starts them after the infrastructure is healthy and
   # the migrations of services/*/migrations are applied. Adding a service is one entry like this
   # one (its migrations are found by directory; its alert rule goes in platform/alerts/rules).
@@ -307,6 +325,7 @@ services:
       start_period: 5s
 
 volumes:
+  alertmanager-data:
   log-shipper-data:
   mysql-data:
   redis-queue-data:

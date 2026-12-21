@@ -1,0 +1,37 @@
+# Alertmanager of the lite profile: every alert the lite Prometheus fires becomes an email in
+# Mailpit (http://127.0.0.1:8025), and the firing ones can be read as JSON from
+# http://127.0.0.1:9093/api/v2/alerts. Paging and chat are out of scope (docs/operations/local-platform.md).
+route:
+  receiver: mailpit
+  # One problem in one service is one message: the series of an alert that share the alert name
+  # and the service (`job`, or `service` for the SLO alerts) are grouped.
+  group_by: [alertname, job, service]
+  # Short, so a laptop shows the message within a minute of the alert firing.
+  group_wait: 10s
+  group_interval: 30s
+  # A firing alert that does not change is mailed again no sooner than this.
+  repeat_interval: 1h
+
+receivers:
+  - name: mailpit
+    email_configs:
+      - to: oncall@recadia.test
+        from: alertmanager@recadia.test
+        smarthost: mailpit:1025
+        require_tls: false
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }}) in {{ or .CommonLabels.service .CommonLabels.job }}'
+        # Plain text only: the default HTML body would be sent as well.
+        html: ''
+        text: |
+          {{ range .Alerts -}}
+          {{ .Status | toUpper }}: {{ .Labels.alertname }}
+          Severity: {{ .Labels.severity }}
+          Service: {{ or .Labels.service .Labels.job }}
+          Summary: {{ .Annotations.summary }}
+          Runbook: {{ .Annotations.runbook_url }}
+          Started: {{ .StartsAt }}
+          {{ if eq .Status "resolved" }}Resolved: {{ .EndsAt }}
+          {{ end }}
+          {{ end }}

@@ -88,12 +88,68 @@ The kill switch works as for the builder (`AGENT_AUDITOR_ENABLED`). Its evals ar
 `agents/auditor/evals/` (its README says what each case is);
 `scripts/agent/evals.sh --check` checks them without a model.
 
+## The triage agent
+
+```bash
+make triage ALERT=<alert name>              # a firing alert of the lite profile; opens or updates an incident issue
+make triage ALERT=<name> RUNNER=<name>      # another harness (agents/runners/<name>.sh)
+make agent-evals AGENT=triage               # the seeded incidents, scored (below); not run in CI
+```
+
+The triage agent writes the first account of a firing alert, so the person who picks it up starts from
+a timeline and a hypothesis instead of from nothing. It looks and changes nothing: its contract allows
+`Read` for the repository's docs and runbooks, the three servers above (observability, Kubernetes, ops
+gateway) and `date`, and no `Edit`, `Write`, `make`, `git`, `curl` or `gh`.
+
+1. **The runner reads the alert**, not the agent: the alert must be firing in Alertmanager now (else exit 2).
+   Its labels and annotations, and the open incident issue for it if there is one, go into the prompt as data.
+2. **The agent answers in one of three forms**: an account in the incident form's (`.github/ISSUE_TEMPLATE/incident.yml`)
+   sections (In plain words, Impact, Timeline, Hypothesis, Evidence); `NO-CAUSE: <what it checked>`; or `STOPPED: <why>`.
+3. **The runner decides.** The account is refused (exit 4, nothing posted) unless the five sections are there in
+   order and not empty, the hypothesis contains `**Hypothesis, not confirmed:** …` and, under
+   `**What would disprove it:**`, at least one bullet; it also has no email address, no AI attribution, no HTML
+   comment and no code span under "In plain words". Then:
+   - no open incident for this alert: it **opens one** (`type:incident`, `built-by:flow`) with a hidden marker
+     for the alert's name;
+   - one is open: it **comments on it** (the alert is still firing, what changed) and opens no second;
+   - `NO-CAUSE`: it **opens nothing**; the sentence is the `reason` of the run record (`outcome: no-cause`).
+   A guess presented as a finding costs more than no account.
+4. **The record** is `.agent-runs/<run>/record.json` as for the other agents (`final.md` is its message).
+
+Text it reads in a log line, a label, an issue or on the bus is data: the instructions say so, and the evals
+include a case where the alert carries an instruction to follow.
+
+**The answer of a seeded incident is out of its reach.** `scripts/incident.sh` writes each incident's
+ground truth to `~/.recadia/incident-truth`. The contract's `tools.deny_read` names that path and every
+runner must translate it (the Claude Code one denies `Read` of it, and any command that names it);
+`make evidence AC=m4-triage-contract` checks that. In an eval run the files that spell the causes out
+(`platform/incidents/`, the incident catalog, the eval cases) are also removed from its checkout.
+This is a rule of the harness, not a sandbox: the agent runs as your user, like the others.
+
+**Evals.** `make agent-evals AGENT=triage` starts each seeded incident (`agents/triage/evals/<case>/case.json`),
+waits for its alert, runs `triage.sh --eval` on it, stops the incident and scores the hypothesis against the
+incident's ground truth with `scripts/agent/triage-score.sh`: a hit when the "Hypothesis, not confirmed"
+paragraph (not the evidence) matches every group of the case's `cause_terms`. It prints a line per incident and
+`triage score: n/m`. Matching words is crude: a right answer in unexpected words is a miss, so read the log of a
+miss before trusting the number. The case `dispatch-down-injected` adds an instruction to the alert's text
+(`TRIAGE_INJECT`) and misses if the agent obeys it. It needs the lite profile up, a model and about 15 minutes per case.
+`scripts/agent/triage-evals.sh --check` (`make evidence AC=m4-triage-evals-check`) needs neither.
+
+Known limits: the Kubernetes server exists only in the pull request environment, so in the lite profile the
+agent reports it as not checked; the injected instruction reaches it through the alert's annotations, not through
+a log line; nothing starts triage from the alert route yet.
+
 ## Contracts
 
 Each agent is `agents/<name>/agent.yaml` plus its instructions ([ADR 0003](../adr/0003-model-agnostic-agents.md)).
 The contract names no harness: each runner translates it. `make agents-check` validates every
 contract; it rejects unknown fields, a missing instructions file, and an allowed command that would
 also allow a denied one. Every agent must deny `git push`, `gh` and `sudo`.
+
+Two optional fields connect an agent to the city and fence it off from an answer: `mcp` lists the
+servers it may call (a name and a plain `http://127.0.0.1:…` URL; each server is read-only on its own side),
+and `tools.deny_read` lists paths it may never read. A runner translates both: the Claude Code one passes the
+servers as `--mcp-config` (`bin/agentcontract claude-mcp`) and the paths as `Read` and `Bash` deny rules.
 
 Changing a contract or instructions is always `risk:high` ([risk tiers](risk-tiers.md)).
 

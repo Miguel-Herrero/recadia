@@ -33,6 +33,15 @@ sim-usage:
 sim: sim-usage up-lite ## Play a city-sim scenario against the lite profile: make sim SCENARIO=<name>
 	@scripts/sim.sh "$(SCENARIO)" "$(or $(SEED),0)" "$(or $(SPEED),0)"
 
+# Seeded incidents (docs/reference/incident-catalog.md#seeded-incidents): the ground truth of each run
+# goes to INCIDENT_TRUTH_DIR (default ~/.recadia/incident-truth), outside the checkout.
+.PHONY: incident incident-stop
+incident: ## Start a seeded incident in the lite profile: make incident NAME=<name> (names: scripts/incident.sh list)
+	@scripts/incident.sh start "$(NAME)"
+
+incident-stop: ## End a seeded incident and leave the city as it was: make incident-stop NAME=<name>
+	@scripts/incident.sh stop "$(NAME)"
+
 down-lite:
 	@$(COMPOSE) down
 

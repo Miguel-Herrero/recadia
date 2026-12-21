@@ -7,6 +7,31 @@ part of the flow is on the hook.
 
 Seeded-bug PRs are also the labelled [eval set](../playbook/ai-sdlc.md#evals).
 
+## Seeded incidents
+
+These incidents, each a row further down, can be started on demand in the lite profile and have a written answer. Rows not
+listed here cannot be seeded yet.
+
+| Incident (row below) | Section | Start | End | Alert that should fire |
+|---|---|---|---|---|
+| Critical path depends on a non-critical service | Traffic, capacity and real time | `make incident NAME=courier-location-down` | `make incident-stop NAME=courier-location-down` | `ServiceDown`, within 7 min |
+| Items stuck where nothing watches | Queues, events and background work | `make incident NAME=bus-down` | `make incident-stop NAME=bus-down` | `OrdersOutboxOldestEntryTooOld`, within 7 min |
+| Items stuck where nothing watches | Queues, events and background work | `make incident NAME=no-couriers` | `make incident-stop NAME=no-couriers` | `DispatchUnassignedOrderTooOld`, within 15 min |
+
+- Each incident is a file in `platform/incidents/` that says what it breaks, how to mend it and which
+  alert must catch it within how long. `courier-location-down` stops one service; `bus-down` stops the
+  message bus and places an order whose announcement cannot leave the outbox; `no-couriers` accepts an
+  order while no courier exists. The two that place an order cancel it when stopped.
+- **Ground truth.** Every run writes `<name>-<start time>.json` (incident, catalog row, cause, order id
+  when there is one, start and stop time, expected alert and its time limits) to `INCIDENT_TRUTH_DIR`,
+  default `~/.recadia/incident-truth`. The runner refuses a directory inside the checkout: agents work in
+  a worktree of it, and the answer must not be readable by whoever investigates. This keeps it out of
+  their reach by location only; nothing denies reading `~` yet.
+- While an incident runs, `<name>.active` in the same directory stops a second start. Stopping removes it.
+- The seeded-bug PRs and the rows that need the full profile are not seeded by this.
+- `make evidence AC=m4-seeded-incidents` starts each one, waits for its alert, stops it and waits for the
+  alert to resolve (about 40 minutes in all, run once).
+
 ## Deploys and changes
 
 | Incident | What the business sees | Cause | How to provoke | Should catch it |

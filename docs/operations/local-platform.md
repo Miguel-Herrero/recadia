@@ -63,6 +63,11 @@ fire (about 3 minutes) and resolve. `platform/lite/prometheus.yaml` is the image
 configuration plus `rule_files`: compare it with the image when `grafana/otel-lgtm` is upgraded.
 Nothing routes alerts yet (M4).
 
+`make incident NAME=<name>` breaks the running city on purpose, and `make incident-stop NAME=<name>`
+mends it (`courier-location-down`, `bus-down`, `no-couriers`). Each run writes what was broken, when, and
+which alert should fire to `~/.recadia/incident-truth`, outside the checkout
+([seeded incidents](../reference/incident-catalog.md#seeded-incidents)).
+
 Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
 MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).
 

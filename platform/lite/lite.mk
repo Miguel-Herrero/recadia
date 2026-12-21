@@ -16,14 +16,19 @@ docker-clean: ## Free Docker build cache and dangling images; on macOS, trim the
 # `make up` and `make down` choose between this profile and the full one (PROFILE=lite|full, root Makefile).
 up-lite: docker-check $(PROMTOOL) $(ATLAS)
 	@$(PROMTOOL) check rules $(ROOT)/platform/alerts/rules/*.yml
+	@set -a; source $(ENV_FILE); set +a; platform/lite/service-down-gate.sh disarm
 	@$(COMPOSE_INFRA) up -d --wait --wait-timeout 300
 	@set -a; source $(ENV_FILE); set +a; platform/lite/init.sh
 	@set -a; source $(ENV_FILE); set +a; platform/lite/migrate.sh $(ATLAS)
 	@set -a; source $(ENV_FILE); set +a; platform/lite/ops-gateway-init.sh
-	@set -a; source $(ENV_FILE); set +a; platform/lite/rules-check.sh
 	@set -a; source $(ENV_FILE); set +a; platform/lite/obs-mcp-init.sh
 	@platform/lite/build.sh
-	@set -a; source $(ENV_FILE); source $(ROOT)/platform/lite/.state/obs-mcp.env; set +a; $(COMPOSE) up -d --wait --wait-timeout 300
+	@# ServiceDown is switched on once the services run, also when they failed to start: then it reports them.
+	@set -a; source $(ENV_FILE); source $(ROOT)/platform/lite/.state/obs-mcp.env; set +a; \
+	  $(COMPOSE) up -d --wait --wait-timeout 300; status=$$?; \
+	  platform/lite/service-down-gate.sh arm || status=1; \
+	  exit $$status
+	@set -a; source $(ENV_FILE); set +a; platform/lite/rules-check.sh
 	@echo "Grafana http://127.0.0.1:$${GRAFANA_PORT:-3000}  Mailpit http://127.0.0.1:$${MAILPIT_UI_PORT:-8025}  Observability MCP http://127.0.0.1:$${OBS_MCP_PORT:-8100}/mcp  Ops gateway http://127.0.0.1:$${OPS_GATEWAY_PORT:-8085}/mcp"
 
 # The scenario is played by the city-sim service `make up` starts. SEED and SPEED replace the scenario's own.

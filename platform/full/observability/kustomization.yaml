@@ -1,0 +1,7 @@
+# Metrics for the canary analysis in the full profile (ADR 0022): a Prometheus and the OTLP
+# collector in front of it. Same namespace as the services, so they reach it as otel-collector:4317.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - prometheus.yaml
+  - alloy.yaml

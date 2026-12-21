@@ -5,3 +5,5 @@ kind: Kustomization
 namespace: recadia
 resources:
   - ../../../../platform/k8s/base/infrastructure
+  # Metrics for the canary analysis (ADR 0022).
+  - ../../../../platform/full/observability

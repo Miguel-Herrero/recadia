@@ -15,6 +15,9 @@ resources:
   - ../../../../platform/k8s/base/services
   - migrations/orders.yaml
   - migrations/dispatch.yaml
+  # Canary releases (ADR 0022): the analysis they share, and one Rollout per service that uses it.
+  - ../../../../platform/rollouts/canary-vs-stable.yaml
+  - rollouts/orders.yaml   # canary 1 of 2
 images:
   - {name: ghcr.io/miguel-herrero/recadia/orders, newName: recadia-orders, newTag: full}
   - {name: ghcr.io/miguel-herrero/recadia/courier-location, newName: recadia-courier-location, newTag: full}
@@ -28,6 +31,36 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: IfNotPresent
+  # Every service sends its metrics to the collector of this environment, and says which pod they
+  # come from: the canary analysis tells the new version's pods from the stable ones by that name.
+  - target: {kind: Deployment, labelSelector: "app.kubernetes.io/part-of=recadia"}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: OTEL_RESOURCE_ATTRIBUTES, value: "k8s.pod.name=$(POD_NAME)"}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4317"}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: OTEL_EXPORTER_OTLP_INSECURE, value: "true"}
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: OTEL_METRIC_EXPORT_INTERVAL, value: "5000"}
+  # canary 2 of 2: the Rollout of orders runs the pods, so the Deployment keeps no replicas of its
+  # own (it is the pod template), and the 10 pods of the Rollout ask for less than one service pod
+  # would elsewhere, to fit a laptop.
+  - target: {kind: Deployment, name: orders}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {cpu: 10m, memory: 32Mi}
 configMapGenerator:
   - name: migrations-orders
     files:

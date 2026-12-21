@@ -2,7 +2,8 @@
 # Brings up the full profile: a k3d cluster where Argo CD deploys Recadia from gitops/ (ADR 0021).
 #   1. the cluster (k3s, no ingress controller, no load balancer);
 #   2. one image per service in services/, built from this checkout and loaded into the node;
-#   3. Argo CD (platform/argocd) and the git remote inside the cluster;
+#   3. Argo CD (platform/argocd) and the git remote inside the cluster, and Argo Rollouts
+#      (platform/rollouts), the canary releases' controller (ADR 0022);
 #   4. HEAD of this checkout pushed to that remote: what is committed is what is deployed;
 #   5. the root application (gitops/bootstrap/local.yaml), the only thing applied by hand;
 #   6. waits until every Argo CD application is synced and healthy.
@@ -88,6 +89,12 @@ for d in $(k -n argocd get deployment -o name); do
   k -n argocd rollout status "$d" --timeout=300s
 done
 k -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+
+echo "full-up: Argo Rollouts (platform/rollouts): the canary releases of gitops/ need its custom resources"
+k create namespace argo-rollouts --dry-run=client -o yaml | k apply -f - >/dev/null
+k apply --server-side --force-conflicts -k "$root/platform/rollouts" >/dev/null
+k wait --for=condition=Established --timeout=120s crd/rollouts.argoproj.io crd/analysisruns.argoproj.io crd/analysistemplates.argoproj.io >/dev/null
+k -n argo-rollouts rollout status deployment/argo-rollouts --timeout=300s
 
 echo "full-up: HEAD of this checkout pushed to the git remote inside the cluster"
 if [[ -n "$(git -C "$root" status --porcelain -- gitops platform/k8s platform/argocd services 2>/dev/null)" ]]; then

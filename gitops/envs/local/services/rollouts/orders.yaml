@@ -1,0 +1,41 @@
+# Canary release of orders (ADR 0022). The Deployment `orders` stays the one place that says what a
+# pod is (image, probes, limits); this Rollout runs it. To give another service the same release,
+# copy this file with its name, add it to ../kustomization.yaml and set that service's Deployment to
+# zero replicas there (the two places marked "canary" in the kustomization). Nothing else changes.
+# The service must send its metrics through the collector, which every service of this environment
+# does already, and have an HTTP server that records http.server.request.duration.
+#
+# 10 replicas make the steps real without a traffic router: the Service spreads requests over the
+# pods that are ready, so one pod is about 10%, five are about 50%.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: orders
+  labels: {app.kubernetes.io/name: orders, app.kubernetes.io/part-of: recadia}
+spec:
+  replicas: 10
+  selector:
+    matchLabels: {app.kubernetes.io/name: orders}
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: orders
+    scaleDown: onsuccess
+  strategy:
+    canary:
+      steps:
+        - setWeight: 10
+        - analysis:
+            templates: [{templateName: canary-vs-stable}]
+            args:
+              - {name: service, value: orders}
+              - {name: canary-hash, valueFrom: {podTemplateHashValue: Latest}}
+              - {name: stable-hash, valueFrom: {podTemplateHashValue: Stable}}
+        - setWeight: 50
+        - analysis:
+            templates: [{templateName: canary-vs-stable}]
+            args:
+              - {name: service, value: orders}
+              - {name: canary-hash, valueFrom: {podTemplateHashValue: Latest}}
+              - {name: stable-hash, valueFrom: {podTemplateHashValue: Stable}}
+        - setWeight: 100

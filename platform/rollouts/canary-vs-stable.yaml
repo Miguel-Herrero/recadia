@@ -1,0 +1,72 @@
+# The analysis every canary step of the full profile runs (ADR 0022): the new version's server
+# errors and latency against the stable version's, both read from Prometheus for the same minutes.
+# Every service uses it by naming it in its Rollout (gitops/envs/local/services/rollouts/).
+#
+# Pods are told apart by name: a Rollout's ReplicaSets are called <rollout>-<pod template hash>, and
+# the services export the pod name (k8s_pod_name) with their metrics.
+#
+# A measurement that returns no data fails: an empty result is not a pass. A canary nobody called
+# is not a healthy canary, and neither is a stable version nobody called.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-vs-stable
+  labels: {app.kubernetes.io/part-of: recadia}
+spec:
+  args:
+    - name: service
+    # Filled in by the Rollout with the pod template hashes of the new and the stable ReplicaSet.
+    - name: canary-hash
+    - name: stable-hash
+    # The thresholds (ADR 0022). A service that needs others overrides them in its Rollout.
+    - name: min-rps               # the canary must be called at least this often (requests per second)
+      value: "0.2"
+    - name: max-error-increase    # server errors: canary ratio minus stable ratio, at most 5 points
+      value: "0.05"
+    - name: latency-headroom      # p95: canary at most 1.5 x stable plus this many seconds
+      value: "0.05"
+  metrics:
+    - name: canary-has-traffic
+      initialDelay: 60s
+      interval: 20s
+      count: 4
+      failureLimit: 1
+      successCondition: "len(result) == 1 && result[0] >= {{args.min-rps}}"
+      provider:
+        prometheus:
+          address: http://prometheus.recadia.svc.cluster.local:9090
+          query: |
+            sum(rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.canary-hash}}-.+"}[2m]))
+    - name: canary-error-rate-vs-stable
+      initialDelay: 60s
+      interval: 20s
+      count: 4
+      failureLimit: 0
+      successCondition: "len(result) == 1 && result[0] <= {{args.max-error-increase}}"
+      provider:
+        prometheus:
+          address: http://prometheus.recadia.svc.cluster.local:9090
+          # The `or` adds a zero for every series that exists but has no 5xx, so "traffic and no errors"
+          # is 0 and "no traffic" stays empty (and fails). It never invents data.
+          query: |
+            (
+              sum(rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.canary-hash}}-.+", http_response_status_code=~"5.."}[2m])
+                  or (0 * rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.canary-hash}}-.+"}[2m])))
+              / sum(rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.canary-hash}}-.+"}[2m]))
+            ) - (
+              sum(rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.stable-hash}}-.+", http_response_status_code=~"5.."}[2m])
+                  or (0 * rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.stable-hash}}-.+"}[2m])))
+              / sum(rate(http_server_request_duration_seconds_count{k8s_pod_name=~"{{args.service}}-{{args.stable-hash}}-.+"}[2m]))
+            )
+    - name: canary-p95-latency-vs-stable
+      initialDelay: 60s
+      interval: 20s
+      count: 4
+      failureLimit: 1
+      successCondition: "len(result) == 1 && result[0] <= {{args.latency-headroom}}"
+      provider:
+        prometheus:
+          address: http://prometheus.recadia.svc.cluster.local:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{k8s_pod_name=~"{{args.service}}-{{args.canary-hash}}-.+"}[2m])))
+            - 1.5 * histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{k8s_pod_name=~"{{args.service}}-{{args.stable-hash}}-.+"}[2m])))

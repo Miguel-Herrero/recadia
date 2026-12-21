@@ -12,7 +12,7 @@ MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -p
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test test-short check evidence evidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agent-evals agents-check migrate-hash
+.PHONY: help lint arch test test-short check evidence prediction-check evidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agent-evals agents-check migrate-hash
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -124,6 +124,10 @@ agent-evals: $(BIN)/agentcontract ## Run the auditor's evals with the real harne
 
 evidence-lint: ## Check the conventions of scripts/evidence (id, executable, # AC: comment)
 	@scripts/evidence-lint.sh
+
+prediction-check: ## Check a merged PR's post-deploy prediction against Prometheus and Loki and comment on it: make prediction-check PR=<n>
+	@[[ -n "$(PR)" ]] || { echo "usage: make prediction-check PR=<n>"; exit 2; }
+	@python3 -I scripts/prediction_check.py "$(PR)"
 
 evidence: ## Run one evidence script: make evidence AC=<id>
 	@[[ -n "$(AC)" ]] || { echo "usage: make evidence AC=<id>"; exit 2; }

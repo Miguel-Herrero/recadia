@@ -29,9 +29,10 @@ print(d)' "$1"; }
 
 echo "1) the configuration of the environment lists every service and migration, and the lite profile is unchanged:"
 make --no-print-directory full-check
-make -n up PROFILE=lite | grep -q 'docker compose'
-make -n up | grep -q 'docker compose'
-make -n up PROFILE=full | grep -q 'scripts/full/up.sh'
+# Captured first: grep -q closing the pipe early would kill make with SIGPIPE under pipefail.
+plan=$(make -n up PROFILE=lite); grep -q 'docker compose' <<<"$plan"
+plan=$(make -n up); grep -q 'docker compose' <<<"$plan"
+plan=$(make -n up PROFILE=full); grep -q 'scripts/full/up.sh' <<<"$plan"
 ! make -n up PROFILE=other >/dev/null 2>&1
 echo "  make up is the lite profile by default; PROFILE=full is the k3d one; anything else is refused"
 

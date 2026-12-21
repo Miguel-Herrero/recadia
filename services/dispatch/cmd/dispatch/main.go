@@ -125,7 +125,7 @@ func run() error {
 	)
 	httpSrv := httpapi.NewServer(cfg.HTTPAddr, httpapi.NewHandler(dispatcher, health, log))
 	grpcSrv, grpcHealth := grpcapi.NewServer()
-	consumer, err := natsbus.Consume(ctx, orders, natsbus.ConsumerConfig{
+	consumer, err := natsbus.Consume(ctx, nc, orders, natsbus.ConsumerConfig{
 		Durable: cfg.OrdersConsumer, Subject: orderEvents, MaxDeliver: 10, AckWait: 30 * time.Second, Backoff: 5 * time.Second,
 		NewOnly: cfg.OrdersNewOnly,
 	}, dispatcher.HandleOrderEvent, log)

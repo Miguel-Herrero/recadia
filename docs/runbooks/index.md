@@ -9,6 +9,7 @@ without a runbook wakes someone up with nothing to act on.
 | `HTTPServerErrorRatioHigh` | [HTTP server errors](http-server-errors.md) |
 | `HTTPLatencyHigh` | [HTTP latency](http-latency.md) |
 | `ConsumerFailureRatioHigh` | [Consumer failures](consumer-failures.md) |
+| `ConsumerGaveUpOnEvent` | [Consumer gave up on an event](consumer-gave-up-on-event.md) |
 | `OrdersOutboxOldestEntryTooOld` | [Orders outbox: oldest entry too old](orders-outbox-oldest-entry-too-old.md) |
 | `DispatchUnassignedOrderTooOld` | [Dispatch: an accepted order has waited over 10 minutes for a courier](dispatch-unassigned-order-too-old.md) |
 | `DispatchFirstOfferBudgetBurn` | [Dispatch: first offers are too slow](dispatch-first-offer-budget-burn.md) |

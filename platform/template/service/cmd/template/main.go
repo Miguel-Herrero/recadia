@@ -131,7 +131,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	consumer, err := natsbus.Consume(ctx, stream, natsbus.ConsumerConfig{
+	consumer, err := natsbus.Consume(ctx, nc, stream, natsbus.ConsumerConfig{
 		Durable: serviceName + "-" + app.ProjectionConsumer, Subject: natsbus.Subject(subjectPrefix, domain.ItemCreatedType),
 		MaxDeliver: 10, AckWait: 30 * time.Second, Backoff: 5 * time.Second,
 	}, svc.HandleItemCreated, log)

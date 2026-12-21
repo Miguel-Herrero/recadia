@@ -80,6 +80,7 @@ nav:
       - HTTP server errors: runbooks/http-server-errors.md
       - HTTP latency: runbooks/http-latency.md
       - Consumer failures: runbooks/consumer-failures.md
+      - Consumer gave up on an event: runbooks/consumer-gave-up-on-event.md
       - Orders outbox, oldest entry too old: runbooks/orders-outbox-oldest-entry-too-old.md
       - "Dispatch: order waiting too long for a courier": runbooks/dispatch-unassigned-order-too-old.md
       - "Dispatch: first offers too slow": runbooks/dispatch-first-offer-budget-burn.md

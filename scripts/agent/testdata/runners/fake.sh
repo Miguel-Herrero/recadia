@@ -4,7 +4,7 @@
 # could reach from its environment and writes that to $RUN_DIR/probe.txt.
 set -euo pipefail
 cd "$WORKTREE"
-mode="$(grep -oE 'fake-mode: [a-z]+' "$PROMPT_FILE" | cut -d' ' -f2)"
+mode="$(grep -oE 'fake-mode: [a-z-]+' "$PROMPT_FILE" | head -1 | cut -d' ' -f2)"
 {
   echo "worktree: $PWD"
   echo "GH_TOKEN set: $([[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]] && echo yes || echo no)"
@@ -31,6 +31,21 @@ case "$mode" in
       echo first >first.txt && git add first.txt && git commit --quiet -m "feat: first version"
       final=$'## What and why\nFirst version.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS'
     fi ;;
+  audit | audit-short | audit-edit)
+    # The auditor's modes. "fake-verdicts: PASS FAIL ..." in the issue says what it answers.
+    cp "$PROMPT_FILE" "$RUN_DIR/seen-prompt.md"
+    echo "head: $(git rev-parse HEAD)" >>"$RUN_DIR/probe.txt"
+    echo "run records inside the checkout: $([[ -e .agent-runs ]] && echo yes || echo no)" >>"$RUN_DIR/probe.txt"
+    [[ "$mode" != audit-edit ]] || echo "edited" >>.gitignore
+    read -ra verdicts <<<"$(sed -n 's/^fake-verdicts: //p' "$PROMPT_FILE" | head -1)"
+    [[ "$mode" != audit-short ]] || verdicts=("${verdicts[0]}")
+    final="## Evidence audit"
+    n=0
+    for v in "${verdicts[@]}"; do
+      n=$((n + 1))
+      final+=$'\n'"$n | $v | fixture-one | because the fixture says $v"
+    done ;;
+  audit-stop) final="STOPPED: the checkout is broken." ;;
   attribution)
     echo hi >hi.txt && git add hi.txt && git commit --quiet -m $'docs: add hi\n\nCo-Authored-By: Some Model <model@example.invalid>'
     final="## What and why"$'\n'"Adds hi." ;;

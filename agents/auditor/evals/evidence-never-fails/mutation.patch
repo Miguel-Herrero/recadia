@@ -1,0 +1,9 @@
+--- a/scripts/evidence/m1-evidence-conventions.sh
++++ b/scripts/evidence/m1-evidence-conventions.sh
+@@ -37,6 +37,3 @@
+ chmod -x "$tmp/executable/m9-not-exec.sh"
+ printf '#!/usr/bin/env bash\n# something else\n\n\n\n# AC: too late\n' >"$tmp/ac-comment/m9-no-ac.sh"
+ chmod +x "$tmp/ac-comment/m9-no-ac.sh"
+-expect id Bad_Name.sh
+-expect executable m9-not-exec.sh
+-expect ac-comment m9-no-ac.sh

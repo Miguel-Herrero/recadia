@@ -35,6 +35,23 @@ rule_loaded() {
   prom http://127.0.0.1:9090/api/v1/rules | grep -q '"name":"ServiceDown"'
 }
 
+# Makes Prometheus read its rule files again without a restart: the reload endpoint when the
+# lifecycle API is on, otherwise SIGHUP to the prometheus process (the same reload, no flag needed).
+reload() {
+  if prom -X POST http://127.0.0.1:9090/-/reload >/dev/null 2>&1; then
+    echo "service-down-gate: reloaded through the HTTP endpoint"
+    return 0
+  fi
+  "${compose[@]}" exec -T lgtm sh -c '
+    found=1
+    for p in /proc/[0-9]*; do
+      case "$(readlink "$p/exe" 2>/dev/null)" in
+        */prometheus) kill -HUP "${p#/proc/}" && found=0 ;;
+      esac
+    done
+    exit $found' && echo "service-down-gate: reloaded with SIGHUP"
+}
+
 mkdir -p "$state"
 case "${1:-}" in
   disarm)
@@ -59,8 +76,8 @@ case "${1:-}" in
       echo "service-down-gate: no metrics yet from: $(tr '\n' ' ' <<<"$missing")(ServiceDown will report them)"
     fi
     cat "$rule" >"$gate"
-    if ! prom -X POST http://127.0.0.1:9090/-/reload >/dev/null 2>&1; then
-      echo "service-down-gate: Prometheus has no reload endpoint, restarting the monitoring container"
+    if ! reload; then
+      echo "service-down-gate: Prometheus could not be told to reload, restarting the monitoring container"
       "${compose[@]}" restart lgtm >/dev/null
       "${compose[@]}" up -d --wait --wait-timeout 120 lgtm >/dev/null
     fi

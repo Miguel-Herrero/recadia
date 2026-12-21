@@ -105,9 +105,9 @@ comes up minutes before the services, and the rule would fire for each of them. 
 empty file over `service-down.rules.yml` (`platform/lite/.state/`, see
 `platform/lite/service-down-gate.sh`), starts the services, waits up to 90 s for each to send
 metrics, then loads the real rule. It does so also when a service failed to start, so that service
-is reported. A second `make up` leaves a running rule alone. Known limit: Prometheus is told to
-reload through its HTTP endpoint; if the image does not offer it, the monitoring container is
-restarted instead. `make evidence AC=lite-up-no-startup-alerts` proves it.
+is reported. A second `make up` leaves a running rule alone. Prometheus is told to
+reload through its HTTP endpoint, or with SIGHUP when the image does not offer it. Known limit: if
+neither works, the monitoring container is restarted, which leaves a short gap in monitoring. `make evidence AC=lite-up-no-startup-alerts` proves it.
 
 Every service also exports `service_start_time_seconds`, so an idle service (one that has counted
 nothing yet) still sends metrics and `target_info`, and is not reported as down.

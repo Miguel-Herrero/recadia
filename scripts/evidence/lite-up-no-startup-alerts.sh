@@ -80,13 +80,17 @@ wait_for "ServiceDown for orders resolves" 330 orders_quiet
 echo
 echo "3) a service that never starts during make up still fires (city-view cannot bind its port):"
 make --no-print-directory reset >/dev/null 2>&1
+# make up sources the env file, which replaces any CITY_VIEW_HTTP_PORT given here, so the port to
+# take is the one the env file names.
+port="$(set -a; source "${ENV_FILE:-.env.example}"; echo "${CITY_VIEW_HTTP_PORT:-8084}")"
+echo "  holding 127.0.0.1:$port"
 python3 -c '
-import socket, time
+import socket, sys, time
 s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(("127.0.0.1", 18984)); s.listen(); time.sleep(3600)' &
+s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(3600)' "$port" &
 blocker=$!
 sleep 1
-if CITY_VIEW_HTTP_PORT=18984 make --no-print-directory up; then
+if make --no-print-directory up; then
   echo "  FAILED: make up succeeded although city-view could not start"; exit 1
 fi
 echo "  make up failed, as it should; the services that could start are reporting"

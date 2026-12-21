@@ -99,7 +99,7 @@ kill "$pf_pid" 2>/dev/null || true; pf_pid=""
 
 echo
 echo "5) the memory is measured and an ADR records the choices:"
-grep -q '^## Memory of the full profile' docs/operations/local-platform.md
+grep -q '^### Memory of the full profile' docs/operations/local-platform.md
 grep -l 'k3d' docs/adr/0021-*.md >/dev/null
 grep -q 'Argo CD' docs/adr/0021-*.md
 echo "  $(ls docs/adr/0021-*.md)"

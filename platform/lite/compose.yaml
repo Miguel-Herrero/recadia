@@ -227,6 +227,32 @@ services:
       retries: 20
       start_period: 5s
 
+  # The city on a map, live (http://127.0.0.1:8084). Reads the events off the bus and streams them
+  # to the page; it has no database and no credentials, and is published on the loopback only: the
+  # page has no login. The map tiles come from the internet, so the browser needs it.
+  city-view:
+    profiles: [services]
+    build: ../../services/city-view
+    image: recadia-city-view:lite
+    environment:
+      NATS_URL: nats://nats:4222
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+      DRAIN_DELAY: 1s
+      SHUTDOWN_TIMEOUT: 8s
+    ports:
+      - "127.0.0.1:${CITY_VIEW_HTTP_PORT:-8084}:8080"
+    depends_on:
+      nats: {condition: service_healthy}
+      lgtm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
+
 volumes:
   mysql-data:
   redis-queue-data:

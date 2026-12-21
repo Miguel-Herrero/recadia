@@ -36,7 +36,11 @@ healthy and the migrations of every `services/*/migrations` are applied: today `
 (`DISPATCH_HTTP_PORT`, `DISPATCH_GRPC_PORT`), and `city-sim`, on <http://127.0.0.1:8083>
 (`CITY_SIM_HTTP_PORT`), which idles until a scenario is asked for: `make sim SCENARIO=<name>` plays one
 against the services above and prints its verdict (`evening-smoke` takes about 3 minutes,
-`dinner-peak` about 12; [city-sim](https://github.com/Miguel-Herrero/recadia/tree/main/services/city-sim)).
+`dinner-peak` about 12; [city-sim](https://github.com/Miguel-Herrero/recadia/tree/main/services/city-sim)), and `city-view`,
+on <http://127.0.0.1:8084> (`CITY_VIEW_HTTP_PORT`), a map of couriers and orders that moves while a
+scenario plays: open it in a browser before `make sim SCENARIO=evening-smoke`
+([ADR 0017](../adr/0017-city-view-service.md)). Its tiles come from the internet, so the map needs it;
+the rest of the profile does not.
 Orders left open by earlier runs compete with a new run for couriers and distort its first-offer times,
 so the two sim evidence scripts refuse a running stack where dispatch still holds open orders: run
 `make reset` first. A stack that is not running passes. `make sim` itself does not check.

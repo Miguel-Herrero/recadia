@@ -3,6 +3,7 @@ go 1.27.5
 use (
 	./platform/template/service
 	./services/city-sim
+	./services/city-view
 	./services/courier-location
 	./services/dispatch
 	./services/orders

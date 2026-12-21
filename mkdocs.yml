@@ -61,6 +61,7 @@ nav:
           - 0014 Courier location service: adr/0014-courier-location-service.md
           - 0015 Dispatch service: adr/0015-dispatch-service.md
           - 0016 City-sim service: adr/0016-city-sim-service.md
+          - 0017 City-view service: adr/0017-city-view-service.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Maintainer token: operations/maintainer-token.md

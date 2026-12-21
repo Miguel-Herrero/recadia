@@ -41,8 +41,16 @@ size, dependency bump). In short:
 - more than 400 changed lines, not counting generated files, lockfiles and fixtures, moves the tier
   up one level.
 
-The classifier never runs the pull request's code: the workflow uses `pull_request_target`, takes the
-classifier from the base branch and reads the pull request only as git data.
+The classifier never runs the pull request's code. Two workflows split the work, because GitHub
+blocks `pull_request_target` on public repositories by default and no workflow here uses it:
+
+- `risk.yml` runs on `pull_request` with a read-only token. It takes the classifier and its rules
+  from the base commit, reads the pull request only as git data, and uploads the label and the pull
+  request number as an artifact.
+- `risk-label.yml` runs on `workflow_run` with the permission to label. It never checks out code. It
+  accepts only `risk:low`, `risk:medium` or `risk:high`, and a number only if that pull request's
+  head is the commit the producing run classified. As a `workflow_run` workflow it runs from the
+  default branch, so a change to it takes effect after merge.
 
 `make evidence AC=m2-risk-backtest` (or `platform/risk/backtest.sh`) prints the tier every merged
 pull request would have got and why.

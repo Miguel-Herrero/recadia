@@ -1,15 +1,16 @@
 name: risk
 
-# SHADOW MODE. This job labels every pull request risk:low, risk:medium or risk:high and writes
-# the reasons in the job summary. Nothing (merge, review, auto-merge) depends on the label yet.
-# What must be true before anything may act on it: docs/playbook/risk-tiers.md, "Shadow mode".
+# SHADOW MODE. This workflow classifies every pull request as risk:low, risk:medium or risk:high
+# and writes the reasons in the job summary. Nothing (merge, review, auto-merge) depends on the
+# label yet. What must be true before anything may act on it: docs/playbook/risk-tiers.md,
+# "Shadow mode".
 #
-# Trust: the job runs on pull_request_target, so it has a write token, and therefore it never
-# checks out or runs the pull request's code. The classifier comes from the base branch; the
-# pull request's commits are fetched as git data only and read with `git diff` / `git show`.
-# Only the author-controlled number reaches a script, through an environment variable.
+# Trust: this half runs on pull_request with a read-only token and no secrets, so the pull
+# request's code never sits next to a write token. It still never runs that code: the classifier
+# and its rules are read from the base commit with `git show`. The result leaves as data (an
+# artifact) and risk-label.yml, which holds the permission to label, applies it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions: {}
@@ -24,25 +25,24 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write # labels on a pull request
-      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: # the base branch, because this is pull_request_target
+        with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Fetch the pull request as data
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Classify (shadow mode)
         env:
-          PR: ${{ github.event.pull_request.number }}
-        run: git fetch --no-tags origin "refs/pull/${PR}/head:refs/risk/head"
-      - name: Classify and label (shadow mode)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          out="$(platform/risk/classify.sh "$BASE_SHA" refs/risk/head)"
+          # The classifier and its rules come from the base commit, never from the pull request.
+          tools="$(mktemp -d)"
+          git show "$BASE_SHA:platform/risk/classify.sh" >"$tools/classify.sh"
+          git show "$BASE_SHA:platform/risk/rules.tsv" >"$tools/rules.tsv"
+          chmod +x "$tools/classify.sh"
+          out="$(RISK_RULES="$tools/rules.tsv" "$tools/classify.sh" "$BASE_SHA" "$HEAD_SHA")"
           label="$(head -1 <<<"$out")"
           {
             echo "## $label"
@@ -53,9 +53,11 @@ jobs:
           } >>"$GITHUB_STEP_SUMMARY"
           echo "$out"
 
-          # Exactly one risk label: drop the others, then add this one.
-          for other in risk:low risk:medium risk:high; do
-            [[ "$other" == "$label" ]] && continue
-            gh pr edit "$PR" --remove-label "$other" >/dev/null 2>&1 || true
-          done
-          gh pr edit "$PR" --add-label "$label"
+          mkdir risk-result
+          printf '%s\n' "$PR" >risk-result/pr
+          printf '%s\n' "$label" >risk-result/label
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: risk-result
+          path: risk-result
+          retention-days: 3

@@ -96,8 +96,14 @@ check big-lockfile-not-counted medium default s_big_lockfile
 echo
 echo "the workflow labels on open and on every push, replaces the previous label, and states shadow mode:"
 wf="$root/.github/workflows/risk.yml"
-for pattern in 'pull_request_target' 'opened' 'synchronize' 'remove-label' 'add-label' 'GITHUB_STEP_SUMMARY' 'SHADOW MODE'; do
-  grep -q "$pattern" "$wf" || { echo "FAIL  $wf does not contain: $pattern"; fail=1; continue; }
-  echo "ok    workflow has: $pattern"
-done
+lw="$root/.github/workflows/risk-label.yml"
+check_has() { # check_has <file> <pattern>...
+  local f="$1"; shift
+  for pattern in "$@"; do
+    grep -q "$pattern" "$f" || { echo "FAIL  $f does not contain: $pattern"; fail=1; continue; }
+    echo "ok    $(basename "$f") has: $pattern"
+  done
+}
+check_has "$wf" 'pull_request:' 'opened' 'synchronize' 'GITHUB_STEP_SUMMARY' 'SHADOW MODE'
+check_has "$lw" 'workflow_run' 'remove-label' 'add-label' 'SHADOW MODE'
 exit $fail

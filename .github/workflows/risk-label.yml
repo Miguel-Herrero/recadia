@@ -1,0 +1,60 @@
+name: risk-label
+
+# SHADOW MODE. Applies the label that the `risk` workflow computed. Nothing depends on it yet.
+#
+# Trust: this workflow has a write token, so it never checks out or runs the pull request's code
+# and reads the `risk` artifact only as data. It accepts a label only if it is exactly one of
+# risk:low, risk:medium, risk:high, and a pull request number only if it is digits and the pull
+# request's current head is the commit the producing run classified. A workflow_run workflow runs
+# from the default branch only, so changes to this file take effect after merge.
+on:
+  workflow_run:
+    workflows: [risk]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  label:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # download the artifact of the run that produced it
+      contents: read
+      pull-requests: write # labels on a pull request
+      issues: write
+    steps:
+      - name: Label the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          dir="$(mktemp -d)"
+          gh run download "$RUN_ID" --name risk-result --dir "$dir"
+
+          pr="$(head -1 "$dir/pr")"
+          label="$(head -1 "$dir/label")"
+
+          case "$label" in
+            risk:low | risk:medium | risk:high) ;;
+            *) echo "refusing label: not a risk tier"; exit 1 ;;
+          esac
+          [[ "$pr" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "refusing pull request number: not a number"; exit 1; }
+
+          # The number must belong to the run that produced it: the pull request's head is the
+          # commit that run classified. Otherwise a stale or forged number is ignored.
+          head_sha="$(gh pr view "$pr" --json headRefOid --jq .headRefOid)"
+          if [[ "$head_sha" != "$RUN_HEAD_SHA" ]]; then
+            echo "pull request #$pr head $head_sha is not the classified commit $RUN_HEAD_SHA; nothing to do"
+            exit 0
+          fi
+
+          # Exactly one risk label: drop the others, then add this one.
+          for other in risk:low risk:medium risk:high; do
+            [[ "$other" == "$label" ]] && continue
+            gh pr edit "$pr" --remove-label "$other" >/dev/null 2>&1 || true
+          done
+          gh pr edit "$pr" --add-label "$label"

@@ -68,6 +68,16 @@ echo "  emails mentioning ServiceDown in Mailpit: $(mails)"
 [[ $(history) -eq 0 ]] || { echo "  FAILED: ServiceDown was pending or firing at some point of the start"; exit 1; }
 [[ $(mails) -eq 0 ]] || { echo "  FAILED: an email mentions ServiceDown"; exit 1; }
 echo "  quiet: no alert, no email"
+# Every service of the rule's expected list (ops-gateway included, idle most of the time) must be
+# sending target_info, otherwise "quiet" could just mean the rule never saw it.
+expected="$(sed -nE 's/.*labels: \{job: ([a-z0-9-]+),.*/\1/p' platform/alerts/rules/service-down.rules.yml | sort)"
+reporting="$(prom_get '/api/v1/query?query=count+by+(job)+(target_info)' | python3 -c '
+import json, sys
+for r in json.load(sys.stdin)["data"]["result"]:
+    print(r["metric"].get("job", ""))' | sort)"
+silent="$(comm -23 <(echo "$expected") <(echo "$reporting") | tr '\n' ' ')"
+[[ -z "$silent" ]] || { echo "  FAILED: no target_info from: $silent"; exit 1; }
+echo "  every expected service sends target_info: $(echo $expected)"
 
 echo
 echo "2) a service stopped after start-up fires within the current limit (3 minutes of silence plus evaluation):"

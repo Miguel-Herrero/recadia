@@ -13,6 +13,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/semconv/v1.45.0/messagingconv"
 
 	"github.com/Miguel-Herrero/recadia/services/dispatch/internal/domain"
@@ -101,9 +102,23 @@ type ConsumerConfig struct {
 	NewOnly bool
 }
 
+// GivenUpMetric is the OpenTelemetry name of the counter of events the consumer
+// gave up on. Prometheus stores it as consumer_events_given_up_total, with the
+// service in `job`, and the alert ConsumerGaveUpOnEvent reads it.
+const GivenUpMetric = "consumer.events.given_up"
+
+// Reasons an event is given up on, the `reason` label of GivenUpMetric.
+const (
+	reasonMaxDeliveries = "max_deliveries"
+	reasonInvalid       = "invalid"
+	reasonMalformed     = "malformed"
+)
+
 // Consume starts a durable pull consumer. Messages that keep failing stop
-// after MaxDeliver attempts; JetStream then emits a max-deliveries advisory,
-// which is the dead-letter signal to alert on. Stop the returned context to stop.
+// after MaxDeliver attempts, and events that can never succeed stop at once.
+// Each is counted in GivenUpMetric by event type, which is what the alert reads
+// (the JetStream max-deliveries advisory carries no event type and is not scraped).
+// Stop the returned context to stop.
 func Consume(ctx context.Context, s jetstream.Stream, cfg ConsumerConfig, h Handler, log *slog.Logger) (jetstream.ConsumeContext, error) {
 	deliver := jetstream.DeliverAllPolicy
 	if cfg.NewOnly {
@@ -124,9 +139,15 @@ func Consume(ctx context.Context, s jetstream.Stream, cfg ConsumerConfig, h Hand
 	if err != nil {
 		return nil, fmt.Errorf("process duration metric: %w", err)
 	}
+	givenUp, err := otel.Meter("natsbus").Int64Counter(GivenUpMetric,
+		metric.WithUnit("{event}"),
+		metric.WithDescription("Events the consumer gave up on: no more attempts will be made."))
+	if err != nil {
+		return nil, fmt.Errorf("given-up metric: %w", err)
+	}
 	return c.Consume(func(msg jetstream.Msg) {
 		start := time.Now()
-		outcome := handle(ctx, msg, cfg, h, log)
+		outcome := handle(ctx, msg, cfg, h, log, givenUp)
 		attrs := []attribute.KeyValue{duration.AttrDestinationName(cfg.Subject), duration.AttrConsumerGroupName(cfg.Durable)}
 		if outcome != "" {
 			attrs = append(attrs, duration.AttrErrorType(messagingconv.ErrorTypeAttr(outcome)))
@@ -137,11 +158,12 @@ func Consume(ctx context.Context, s jetstream.Stream, cfg ConsumerConfig, h Hand
 
 // handle processes one message and returns "" on success, or the error type
 // recorded in the processing metric.
-func handle(ctx context.Context, msg jetstream.Msg, cfg ConsumerConfig, h Handler, log *slog.Logger) string {
+func handle(ctx context.Context, msg jetstream.Msg, cfg ConsumerConfig, h Handler, log *slog.Logger, givenUp metric.Int64Counter) string {
 	var env envelope
 	if err := json.Unmarshal(msg.Data(), &env); err != nil || env.ID == "" {
 		log.ErrorContext(ctx, "dropping malformed message", "subject", msg.Subject(), "error", err)
 		_ = msg.Term()
+		countGivenUp(ctx, givenUp, cfg, "unknown", reasonMalformed)
 		return "malformed"
 	}
 	e := domain.Event{ID: env.ID, Type: env.Type, AggregateID: env.AggregateID, OccurredAt: env.OccurredAt, Payload: env.Payload}
@@ -156,10 +178,25 @@ func handle(ctx context.Context, msg jetstream.Msg, cfg ConsumerConfig, h Handle
 	case errors.Is(err, domain.ErrInvalid):
 		log.ErrorContext(ctx, "dropping event that can never succeed", "event_id", e.ID, "error", err)
 		_ = msg.Term()
+		countGivenUp(ctx, givenUp, cfg, e.Type, reasonInvalid)
 		return "invalid"
 	default:
+		if md, mdErr := msg.Metadata(); mdErr == nil && cfg.MaxDeliver > 0 && md.NumDelivered >= uint64(cfg.MaxDeliver) {
+			log.ErrorContext(ctx, "giving up on event after the last attempt", "event_id", e.ID, "event_type", e.Type, "stream", md.Stream, "stream_seq", md.Sequence.Stream, "attempts", md.NumDelivered, "error", err)
+			_ = msg.Term()
+			countGivenUp(ctx, givenUp, cfg, e.Type, reasonMaxDeliveries)
+			return "retry"
+		}
 		log.WarnContext(ctx, "event failed; will retry", "event_id", e.ID, "error", err)
 		_ = msg.NakWithDelay(cfg.Backoff)
 		return "retry"
 	}
+}
+
+// countGivenUp records one event that will not be tried again.
+func countGivenUp(ctx context.Context, c metric.Int64Counter, cfg ConsumerConfig, eventType, reason string) {
+	c.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("event_type", eventType),
+		attribute.String("consumer", cfg.Durable),
+		attribute.String("reason", reason)))
 }

@@ -7,11 +7,15 @@ import (
 	"io"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"github.com/Miguel-Herrero/recadia/services/dispatch/internal/adapters/natsbus"
 	"github.com/Miguel-Herrero/recadia/services/dispatch/internal/adapters/testinfra"
@@ -125,4 +129,82 @@ func TestPublishingTheSameEventIDTwiceMakesOneMessage(t *testing.T) {
 	if info.State.Msgs != 1 {
 		t.Errorf("stream holds %d messages after publishing one event twice, want 1", info.State.Msgs)
 	}
+}
+
+func TestConsumerCountsEventsItGivesUpOn(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+	prev := otel.GetMeterProvider()
+	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+	t.Cleanup(func() { otel.SetMeterProvider(prev) })
+
+	ctx := context.Background()
+	nc, err := nats.Connect(testinfra.NATS(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(nc.Close)
+	js, err := jetstream.New(nc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := natsbus.EnsureStream(ctx, js, "ORDERS", "orders.>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const eventType = "orders.order.accepted.v1"
+	if err := natsbus.NewPublisher(js).Publish(ctx, domain.Event{ID: "always-fails", Type: eventType}); err != nil {
+		t.Fatal(err)
+	}
+
+	var attempts atomic.Int64
+	const maxDeliver = 3
+	cc, err := natsbus.Consume(ctx, stream, natsbus.ConsumerConfig{
+		Durable: "giveup", Subject: eventType,
+		MaxDeliver: maxDeliver, AckWait: time.Second, Backoff: 50 * time.Millisecond,
+	}, func(context.Context, domain.Event) error {
+		attempts.Add(1)
+		return errors.New("always failing")
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cc.Stop)
+
+	var got int64
+	deadline := time.Now().Add(15 * time.Second)
+	for got == 0 && time.Now().Before(deadline) {
+		time.Sleep(100 * time.Millisecond)
+		got = givenUpCount(t, reader, eventType, "max_deliveries")
+	}
+	if got != 1 {
+		t.Fatalf("given-up count for %s = %d, want 1", eventType, got)
+	}
+	time.Sleep(time.Second) // no further attempt after giving up
+	if n := attempts.Load(); n != maxDeliver {
+		t.Errorf("handler called %d times, want MaxDeliver = %d", n, maxDeliver)
+	}
+}
+
+func givenUpCount(t *testing.T, r sdkmetric.Reader, eventType, reason string) int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	if err := r.Collect(context.Background(), &rm); err != nil {
+		t.Fatal(err)
+	}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if m.Name != natsbus.GivenUpMetric || !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				et, _ := dp.Attributes.Value("event_type")
+				rs, _ := dp.Attributes.Value("reason")
+				if et.AsString() == eventType && rs.AsString() == reason {
+					return dp.Value
+				}
+			}
+		}
+	}
+	return 0
 }

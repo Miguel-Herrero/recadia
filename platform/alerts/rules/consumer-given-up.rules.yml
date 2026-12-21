@@ -1,0 +1,24 @@
+# A consumer that cannot handle an event stops after a fixed number of attempts, so one
+# bad event does not block the ones behind it. That is deliberate, but the event is then
+# not processed by this service and nothing else looks broken. This alert fires on every
+# such event, per service and event type.
+groups:
+  - name: consumer-given-up
+    rules:
+      # consumer_events_given_up_total counts events given up on (attempts used up, or the
+      # event can never succeed). Any increase is worth a look: it is not a ratio.
+      #
+      # A counter's first sample has nothing before it, so increase() misses the very first
+      # event a service ever gives up on. The `unless ... offset` branch covers it: a series
+      # that did not exist 10 minutes ago and is above 0 now. Neither branch is
+      # `or vector(0)`: with no given-up events there is no series and the alert is quiet.
+      - alert: ConsumerGaveUpOnEvent
+        expr: |
+          sum by (job, event_type) (increase(consumer_events_given_up_total[10m])) > 0
+            or
+          sum by (job, event_type) (consumer_events_given_up_total unless consumer_events_given_up_total offset 10m) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }}: gave up on {{ $labels.event_type }} events in the last 10 minutes; they were not processed."
+          runbook_url: https://miguel-herrero.github.io/recadia/runbooks/consumer-gave-up-on-event/

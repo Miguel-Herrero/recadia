@@ -1,0 +1,21 @@
+# The pull request environment: a kind cluster whose nodes hold the images built from the
+# checkout (`make env-up` builds them and loads them with `kind load`). The namespace is created
+# by `make env-up`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: recadia
+resources:
+  - ../../base
+images:
+  - {name: ghcr.io/miguel-herrero/recadia/orders, newName: recadia-orders, newTag: env}
+  - {name: ghcr.io/miguel-herrero/recadia/courier-location, newName: recadia-courier-location, newTag: env}
+  - {name: ghcr.io/miguel-herrero/recadia/dispatch, newName: recadia-dispatch, newTag: env}
+  - {name: ghcr.io/miguel-herrero/recadia/city-sim, newName: recadia-city-sim, newTag: env}
+  - {name: ghcr.io/miguel-herrero/recadia/city-view, newName: recadia-city-view, newTag: env}
+patches:
+  # The images are only on the nodes: never pull them.
+  - target: {kind: Deployment, labelSelector: "app.kubernetes.io/part-of=recadia"}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent

@@ -1,0 +1,65 @@
+# Plays a simulated evening when asked (POST /v1/runs) and otherwise idles. It creates orders: it
+# belongs in a pull request environment and nowhere real customers are.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: city-sim
+  labels: {app.kubernetes.io/name: city-sim, app.kubernetes.io/part-of: recadia}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: city-sim}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: city-sim, app.kubernetes.io/part-of: recadia}
+    spec:
+      # 65532 is the distroless "nonroot" user; the kubelet cannot check a user given by name.
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: city-sim
+          image: ghcr.io/miguel-herrero/recadia/city-sim:main
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: ORDERS_URL, value: "http://orders:8080"}
+            - {name: COURIER_LOCATION_URL, value: "http://courier-location:8080"}
+            - {name: DISPATCH_URL, value: "http://dispatch:8080"}
+            - {name: NATS_URL, value: "nats://nats:4222"}
+            - {name: DRAIN_DELAY, value: 1s}
+            - {name: SHUTDOWN_TIMEOUT, value: 8s}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: city-sim
+  labels: {app.kubernetes.io/name: city-sim, app.kubernetes.io/part-of: recadia}
+spec:
+  selector: {app.kubernetes.io/name: city-sim}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: city-sim
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: city-sim}

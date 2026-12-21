@@ -1,0 +1,52 @@
+# The cache: no persistence, evicts least-recently-used keys when full (as in the lite profile).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-cache
+  labels: {app.kubernetes.io/name: redis-cache, app.kubernetes.io/part-of: recadia}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: redis-cache}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: redis-cache, app.kubernetes.io/part-of: recadia}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: valkey
+          image: valkey/valkey:9.2.2-alpine
+          args: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+          ports: [{name: redis, containerPort: 6379}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            exec: {command: ["valkey-cli", "ping"]}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: redis}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 192Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-cache
+  labels: {app.kubernetes.io/name: redis-cache, app.kubernetes.io/part-of: recadia}
+spec:
+  selector: {app.kubernetes.io/name: redis-cache}
+  ports: [{name: redis, port: 6379, targetPort: redis}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: redis-cache
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: redis-cache}

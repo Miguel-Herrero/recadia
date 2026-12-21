@@ -1,0 +1,62 @@
+# The city on a map, from the events alone. No database and no credentials. The page has no login:
+# it is reached with `kubectl port-forward`, never through an ingress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: city-view
+  labels: {app.kubernetes.io/name: city-view, app.kubernetes.io/part-of: recadia}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: city-view}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: city-view, app.kubernetes.io/part-of: recadia}
+    spec:
+      # 65532 is the distroless "nonroot" user; the kubelet cannot check a user given by name.
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: city-view
+          image: ghcr.io/miguel-herrero/recadia/city-view:main
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: NATS_URL, value: "nats://nats:4222"}
+            - {name: DRAIN_DELAY, value: 1s}
+            - {name: SHUTDOWN_TIMEOUT, value: 8s}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: city-view
+  labels: {app.kubernetes.io/name: city-view, app.kubernetes.io/part-of: recadia}
+spec:
+  selector: {app.kubernetes.io/name: city-view}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: city-view
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: city-view}

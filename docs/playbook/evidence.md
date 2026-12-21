@@ -73,5 +73,48 @@ and decide. A verdict that follows no criterion, or that skips one, is not poste
 ## Post-deploy prediction
 
 A PR that changes runtime behaviour states, before merging, what should move after deploy and what
-must not (for example, "dispatch p95 unchanged; unassigned-order age drops"). After deploy a job
-checks it against Prometheus and Loki and comments the result on the PR.
+must not (for example, "dispatch p95 unchanged; unassigned-order age drops"). After deploy,
+`make prediction-check PR=<n>` checks it against Prometheus and Loki and comments the result on the PR.
+
+### The checkable form
+
+A prediction a program can check is one line in a fenced block named `prediction`, under the
+`## Post-deploy prediction` heading of the description:
+
+````markdown
+```prediction
+promql: sum(orders_unassigned) | down | 2h
+promql: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="dispatch"}[$WINDOW]))) | < 0.4 | 15m
+logql: sum(count_over_time({service_name="orders"} |= "error" [$WINDOW])) | <= 0 | 1h
+```
+````
+
+Each line is `<promql|logql>: <query> | <expectation> | <window>`:
+
+| Part | Form |
+|---|---|
+| **Query** | PromQL or LogQL that returns **one** number (aggregate with `sum()`, `max()`…). `$WINDOW` in the query is replaced by the window, so a rate covers the same time as the check. LogQL may contain `\|` of its own: the last two `\|` of the line split the query from the rest |
+| **Expectation** | A bound: `< n`, `<= n`, `> n`, `>= n`, `== n`. Or a direction compared with the same query at the moment of the deploy: `down`, `up`, `unchanged` (within 10%) or `unchanged 5%` |
+| **Window** | How long after the deploy the check is made: `15m`, `2h`, `1d`. The query is evaluated at the deploy time plus the window, and for a direction also at the deploy time |
+
+Anything else under the heading (a sentence, a malformed line) is free text. "No runtime change" says
+there is nothing to check; a description with neither is also reported.
+
+### The check
+
+`make prediction-check PR=<n>` reads the merged PR, evaluates each line and posts **one** comment with
+a row per line:
+
+| Verdict | Meaning |
+|---|---|
+| **held** | The query returned a number and the expectation is true |
+| **broken** | The query returned a number and the expectation is false |
+| **could not be checked** | Anything else, with the reason: no data, more than one series, Prometheus or Loki unreachable, window not over yet, a line that does not parse, free text. It is never reported as held |
+
+It reaches Prometheus and Loki through the datasource proxy of the Grafana of the environment, the
+same Grafana the [observability MCP server](../adr/0018-observability-mcp.md) reads
+(`GRAFANA_URL`, default `http://127.0.0.1:3000`; `GRAFANA_TOKEN` if it needs one). The deploy time is
+the time the PR was merged unless `DEPLOYED_AT` says otherwise. It does not roll anything back (the
+canary does) and it is run by hand: the full profile's cluster lives on a laptop, so no GitHub Actions
+job can reach it. The full profile does not yet run Prometheus and Loki in the cluster, so today the
+check reads the lite profile's Grafana.

@@ -12,7 +12,11 @@ go looking. You decide, for each acceptance criterion of the issue, whether its 
   ids they name) and the diff of the pull request against its base. That is all you get. You are not
   given the pull request's description or comments or the builder's run record. If you find them,
   do not use them.
-- One command per shell call.
+- Run one command per shell call. Do not chain with `;` or `&&`, and do not add `echo "exit=$?"`.
+- A refused call is outside your permissions. It refuses that call, not the tool: a command chained
+  with `&&` or `;` can be refused where each part on its own is allowed. Run the plain command
+  again (`make evidence AC=<id>`, optionally piped to `tail`). Never conclude that the shell is
+  denied, and never stop, because one call was refused.
 
 ## What to do
 

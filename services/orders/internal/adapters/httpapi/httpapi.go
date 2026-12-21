@@ -72,8 +72,11 @@ func (h *Health) ready(w http.ResponseWriter, r *http.Request) {
 func NewHandler(orders Orders, health *Health, log *slog.Logger) http.Handler {
 	a := api{orders: orders, log: log}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /v1/orders", a.create)
-	mux.HandleFunc("GET /v1/orders/{id}", a.get)
+	// fault is the identity unless the image is built with -tags faultinject (ADR 0022). It wraps
+	// placing and reading an order, not the transitions: city-sim does not retry a transition, so
+	// failing them would make the canary evidence depend on luck (ADR 0022).
+	mux.HandleFunc("POST /v1/orders", fault(a.create))
+	mux.HandleFunc("GET /v1/orders/{id}", fault(a.get))
 	mux.HandleFunc("POST /v1/orders/{id}/transitions", a.transition)
 	mux.HandleFunc("GET /healthz", health.live)
 	mux.HandleFunc("GET /readyz", health.ready)

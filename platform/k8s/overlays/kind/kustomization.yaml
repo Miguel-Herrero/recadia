@@ -6,6 +6,7 @@ kind: Kustomization
 namespace: recadia
 resources:
   - ../../base
+  - k8s-mcp.yaml
 images:
   - {name: ghcr.io/miguel-herrero/recadia/orders, newName: recadia-orders, newTag: env}
   - {name: ghcr.io/miguel-herrero/recadia/courier-location, newName: recadia-courier-location, newTag: env}

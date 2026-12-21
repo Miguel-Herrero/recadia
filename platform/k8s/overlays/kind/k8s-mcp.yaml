@@ -1,0 +1,111 @@
+# The Kubernetes MCP server for agents, read-only (ADR 0020). It lives in the overlay, not in the
+# base: it exists to look at the pull request environment and must not reach a real cluster by
+# accident. Its identity is the ServiceAccount below, and what that account may do is the Role:
+# the server's own read-only switches are a convenience, Kubernetes RBAC is what refuses a write.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-mcp
+  labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+automountServiceAccountToken: true
+---
+# View-only, in this namespace only: no Secret, no ConfigMap, no pods/exec, no write verb at all.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-mcp-viewer
+  labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, services, endpoints]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-mcp-viewer
+  labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: k8s-mcp-viewer}
+subjects:
+  - {kind: ServiceAccount, name: k8s-mcp, namespace: recadia}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-mcp
+  labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+data:
+  config.toml: |
+    port = "8080"
+    read_only = true
+    disable_destructive = true
+    stateless = true
+    toolsets = ["core"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-mcp
+  labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: k8s-mcp}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+    spec:
+      serviceAccountName: k8s-mcp
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: k8s-mcp
+          image: quay.io/containers/kubernetes_mcp_server:v0.2.0
+          ports:
+            - {name: http, containerPort: 8080}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {memory: 192Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/kubernetes-mcp-server, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: k8s-mcp}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-mcp
+  labels: {app.kubernetes.io/name: k8s-mcp, app.kubernetes.io/part-of: recadia}
+spec:
+  selector: {app.kubernetes.io/name: k8s-mcp}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: k8s-mcp
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: k8s-mcp}

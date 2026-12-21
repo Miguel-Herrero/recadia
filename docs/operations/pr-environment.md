@@ -21,6 +21,13 @@ kubectl --context kind-recadia-env -n recadia port-forward svc/city-view 8084:80
 SIM_URL=... scripts/sim.sh evening-smoke   # after a port-forward of svc/city-sim, as m2-env-sim does
 ```
 
+## Read-only view for agents
+
+The overlay also runs a Kubernetes MCP server (`k8s-mcp`) whose ServiceAccount can only `get`,
+`list` and `watch` pods, logs, events and workloads in `recadia` ([ADR 0020](../adr/0020-kubernetes-mcp.md)).
+`make env-mcp` port-forwards it to `http://127.0.0.1:8101/mcp`; how a runner connects is in the
+[agents playbook](../playbook/agents.md#looking-at-the-test-city-kubernetes).
+
 ## Pull requests
 
 `.github/workflows/env.yml` runs `make evidence AC=m2-env-up` (cluster up, every deployment ready,

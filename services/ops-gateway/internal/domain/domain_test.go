@@ -45,6 +45,16 @@ func TestParseAcceptsOnlyTheShapesOfTheOperation(t *testing.T) {
 	}
 }
 
+// The refusal of an unknown argument is written to the audit log as its detail, so it must not
+// repeat what the caller typed as the argument's name.
+func TestParseDoesNotEchoAnUnknownArgumentName(t *testing.T) {
+	get, _ := domain.DefaultCatalog().Find(domain.GetOrder)
+	_, err := get.Parse(map[string]any{"order_id": "o-1", "note 555-0100": "x"})
+	if !errors.Is(err, domain.ErrInvalid) || strings.Contains(err.Error(), "555-0100") {
+		t.Fatalf("got %v, want ErrInvalid without the argument name", err)
+	}
+}
+
 func TestIdentityNeedsACallerAndAnIssueOrAlert(t *testing.T) {
 	ok := []domain.Request{
 		{Caller: "agent:builder", Purpose: "issue:85"},

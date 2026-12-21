@@ -171,7 +171,13 @@ func (op Operation) Parse(raw map[string]any) (Args, error) {
 	}
 	for name := range raw {
 		if _, ok := known[name]; !ok {
-			return Args{}, fmt.Errorf("%w: %s takes no argument %q", ErrInvalid, op.Name, truncate(name, 40))
+			// The name is not echoed: the error is written to the audit log, and a caller must not be
+			// able to store free text there through an argument name.
+			names := make([]string, 0, len(op.Params))
+			for _, p := range op.Params {
+				names = append(names, p.Name)
+			}
+			return Args{}, fmt.Errorf("%w: %s takes only these arguments: %s", ErrInvalid, op.Name, strings.Join(names, ", "))
 		}
 	}
 	for _, p := range op.Params {

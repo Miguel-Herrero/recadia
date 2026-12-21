@@ -147,12 +147,19 @@ echo "  four calls with free text in a value, an operation name, two values and 
 
 echo
 echo "7) nothing in clear in the audit log or in the gateway's own logs:"
-{ mysql_root_q "SELECT * FROM recadia_ops.audit_log"; lite_compose logs --no-color ops-gateway; } >"$work/records" 2>&1
+mysql_root_q "SELECT * FROM recadia_ops.audit_log" >"$work/audit_table" 2>&1
+lite_compose logs --no-color ops-gateway >"$work/gateway_logs" 2>&1
 for clear in "$customer" "$customer2" "$reason" "555-0100" "$courier_a" "$courier_b" "$lat" "$lng"; do
-  ! grep -qF -- "$clear" "$work/records" || fail "'$clear' is in the audit log or the logs"
+  for where in audit_table gateway_logs; do
+    if grep -qF -- "$clear" "$work/$where"; then
+      # Say where, and show the line with the text itself replaced so the evidence does not repeat it.
+      line=$(grep -F -- "$clear" "$work/$where" | head -n 1)
+      fail "'$clear' is in the $where: ${line//"$clear"/<THE TEXT>}"
+    fi
+  done
 done
-grep -q '"msg":"call"' "$work/records" || fail "the gateway logs nothing about calls"
-echo "  $(wc -l <"$work/records" | tr -d ' ') lines of audit log and logs checked"
+grep -q '"msg":"call"' "$work/gateway_logs" || fail "the gateway logs nothing about calls"
+echo "  $(cat "$work/audit_table" "$work/gateway_logs" | wc -l | tr -d ' ') lines of audit log and logs checked"
 
 echo
 echo "8) a call that cannot be written down is not answered (the audit writer loses its right to insert):"

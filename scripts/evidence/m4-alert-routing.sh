@@ -63,7 +63,7 @@ urllib.request.urlopen(req).read()
 PY
 }
 now() { python3 -c 'import datetime; print(datetime.datetime.now(datetime.timezone.utc).isoformat())'; }
-ago() { python3 -c 'import datetime; print((datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(seconds=int($1))).isoformat())'; }
+ago() { python3 -c 'import datetime, sys; print((datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(seconds=int(sys.argv[1]))).isoformat())' "$1"; }
 
 echo "1) the lite profile is up, and Prometheus delivers to Alertmanager:"
 make --no-print-directory up >/dev/null
@@ -132,8 +132,12 @@ print("  %d firing alerts, e.g. %s severity=%s job=%s runbook=%s" % (len(alerts)
 
 echo
 echo "5) when the alert resolves a second message says so:"
-for i in a b c d; do post_alert evidence-probe "$i" "$(ago 120)" "$(now)"; done
-post_alert evidence-other a "$(ago 120)" "$(now)"
+# Compute the timestamps first: a failing helper inside "$(...)" would otherwise be ignored.
+earlier=$(ago 120) || fail "could not compute the start time"
+ended=$(now) || fail "could not compute the end time"
+[[ -n $earlier && -n $ended ]] || fail "empty timestamps"
+for i in a b c d; do post_alert evidence-probe "$i" "$earlier" "$ended"; done
+post_alert evidence-other a "$earlier" "$ended"
 wait_for "a RESOLVED message arrived for each of the two services" 90 '[[ $(count_with RESOLVED ServiceDown "in evidence-probe") -ge 1 && $(count_with RESOLVED ServiceDown "in evidence-other") -ge 1 ]]'
 body=$(mail_with 'RESOLVED' 'ServiceDown' 'evidence-probe')
 [[ -n $body ]] || fail "the resolution message has an empty text part"
@@ -147,8 +151,15 @@ curl -sf -X DELETE "$MP/api/v1/messages" >/dev/null
 reporting() { [[ $(prom_query 'target_info{job="orders"}') -ge 1 ]]; }
 wait_for "orders reports to Prometheus" 120 reporting
 lite_compose stop orders >/dev/null
-firing() { [[ $(alert_state ServiceDown) == firing ]]; }
-wait_for "ServiceDown fires in Prometheus" 420 firing
+# Only the orders series counts: other ServiceDown series may already be firing in an idle city (#97).
+# The rule needs three minutes of silence first, so allow that and its evaluation before the two-minute clock starts.
+orders_firing() {
+  prom_get /api/v1/alerts | python3 -c '
+import json, sys
+a = json.load(sys.stdin)["data"]["alerts"]
+sys.exit(0 if any(x["labels"].get("alertname") == "ServiceDown" and x["labels"].get("job") == "orders" and x["state"] == "firing" for x in a) else 1)'
+}
+wait_for "ServiceDown for orders fires in Prometheus" 480 orders_firing
 fired=$SECONDS
 wait_for "its message names orders" 120 '[[ $(count_with FIRING ServiceDown "in orders") -ge 1 ]]'
 echo "  message ${SECONDS}s - ${fired}s after the alert fired"

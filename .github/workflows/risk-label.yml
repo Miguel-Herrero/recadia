@@ -1,0 +1,46 @@
+name: risk-label
+
+# SHADOW MODE. Applies the risk label. Nothing depends on it yet.
+#
+# Trust: this workflow has a write token and runs from the default branch. It checks out the
+# default branch only, never the pull request's code: the pull request's head is fetched as git
+# data and classified by platform/risk/classify.sh of the default branch, which only reads git
+# objects. The label is computed here, never taken from the `risk` run, because that run executes
+# the pull request's own copy of risk.yml and could say anything. From that run it takes only the
+# pull request number, and only if it is digits and the pull request's current head is the commit
+# the run was triggered for. A workflow_run workflow runs from the default branch only, so
+# changes to this file take effect after merge.
+on:
+  workflow_run:
+    workflows: [risk]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  label:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # download the artifact of the run that produced it
+      contents: read
+      pull-requests: write # labels on a pull request
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true # needed to fetch the pull request's head as git data
+          fetch-depth: 0
+      - name: Label the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          dir="$(mktemp -d)"
+          gh run download "$RUN_ID" --name risk-result --dir "$dir"
+          pr="$(head -1 "$dir/pr")"
+          # Allowed labels: risk:low | risk:medium | risk:high, enforced by apply-label.sh.
+          platform/risk/apply-label.sh "$pr" "$RUN_HEAD_SHA"

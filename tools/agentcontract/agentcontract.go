@@ -26,6 +26,7 @@ type Contract struct {
 	Budget       Budget   `yaml:"budget"`
 	Tools        Tools    `yaml:"tools"`
 	GitHub       string   `yaml:"github"`
+	MCP          []MCP    `yaml:"mcp"`
 	Cannot       []string `yaml:"cannot"`
 
 	dir string
@@ -47,10 +48,21 @@ type Budget struct {
 	MaxMinutes int     `yaml:"max_minutes"`
 }
 
+// MCP is a Model Context Protocol server the agent is connected to, over streamable HTTP.
+// Each one is read-only by itself (the server holds that limit, not the agent): the contract
+// only decides which servers an agent can call.
+type MCP struct {
+	Name string `yaml:"name"`
+	URL  string `yaml:"url"`
+}
+
 // Tools lists file access and the shell commands the agent may run, by prefix.
 type Tools struct {
 	Files []string `yaml:"files"`
-	Shell Shell    `yaml:"shell"`
+	// DenyRead are paths the agent may never read, whatever else allows it. A leading ~ is the
+	// home directory. Every runner must translate them.
+	DenyRead []string `yaml:"deny_read"`
+	Shell    Shell    `yaml:"shell"`
 }
 
 // Shell holds command prefixes ("git commit" covers "git commit -m x").
@@ -67,6 +79,8 @@ var (
 	nameRE    = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	commandRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*( [a-z0-9-][a-z0-9._-]*)*$`)
 	fileTools = []string{"read", "edit", "write"}
+	mcpURLRE  = regexp.MustCompile(`^http://(127\.0\.0\.1|localhost)(:[0-9]+)?/[a-z0-9/_-]*$`)
+	readPath  = regexp.MustCompile(`^(~|/)[A-Za-z0-9._/-]*[A-Za-z0-9_-]$`)
 )
 
 // Load reads a contract and rejects unknown fields.
@@ -136,6 +150,23 @@ func (c *Contract) Check() []string {
 				add("tools.shell.allow %q also allows the denied %q", a, d)
 			}
 		}
+	}
+	for _, d := range c.Tools.DenyRead {
+		if !readPath.MatchString(d) {
+			add("tools.deny_read: %q must be an absolute path or start with ~/, without wildcards", d)
+		}
+	}
+	seen := map[string]bool{}
+	for _, m := range c.MCP {
+		switch {
+		case !nameRE.MatchString(m.Name):
+			add("mcp: name %q: lowercase letters, digits and dashes", m.Name)
+		case seen[m.Name]:
+			add("mcp: %q is listed twice", m.Name)
+		case !mcpURLRE.MatchString(m.URL):
+			add("mcp %s: url %q must be a plain http URL on the loopback", m.Name, m.URL)
+		}
+		seen[m.Name] = true
 	}
 	if c.GitHub != "none" && c.GitHub != "read" {
 		add("github must be none or read, not %q", c.GitHub)

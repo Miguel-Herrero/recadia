@@ -63,6 +63,41 @@ func TestClaudeSettings(t *testing.T) {
 	}
 }
 
+func TestDenyReadAndMCP(t *testing.T) {
+	c, err := Load("testdata/deny-read-mcp/builder/agent.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := c.Check(); len(p) > 0 {
+		t.Fatalf("want no problems, got %v", p)
+	}
+	perms := c.ClaudeSettings()["permissions"].(map[string]any)
+	allow, deny := perms["allow"].([]string), perms["deny"].([]string)
+	for _, d := range []string{"Read(~/.secret-answers)", "Read(~/.secret-answers/**)", "Bash(*~/.secret-answers*)"} {
+		if !slices.Contains(deny, d) {
+			t.Errorf("deny lacks %s: %v", d, deny)
+		}
+	}
+	if !slices.Contains(allow, "mcp__recadia-ops") {
+		t.Errorf("allow lacks the MCP server: %v", allow)
+	}
+	servers := c.ClaudeMCP()["mcpServers"].(map[string]any)
+	if _, ok := servers["recadia-ops"]; !ok || len(servers) != 1 {
+		t.Errorf("mcp config = %v", servers)
+	}
+	for _, bad := range []*Contract{
+		{MCP: []MCP{{Name: "x", URL: "http://example.com/mcp"}}},
+		{Tools: Tools{DenyRead: []string{"relative/path"}}},
+		{Tools: Tools{DenyRead: []string{"~/*"}}},
+	} {
+		bad.Name, bad.Description, bad.Model.Default = "builder", "d", "m"
+		bad.Budget = Budget{MaxUSD: 1, MaxMinutes: 1}
+		if p := bad.Check(); !slices.ContainsFunc(p, func(s string) bool { return strings.Contains(s, "mcp ") || strings.Contains(s, "deny_read") }) {
+			t.Errorf("not rejected: %+v -> %v", bad, p)
+		}
+	}
+}
+
 func TestEnvQuotes(t *testing.T) {
 	c := &Contract{Name: "it's", Model: Model{Default: "m"}, Budget: Budget{MaxUSD: 1.5, MaxMinutes: 3}}
 	env := c.Env()

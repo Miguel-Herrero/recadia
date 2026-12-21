@@ -1,0 +1,21 @@
+name: builder
+description: A contract with an MCP server and a path it may not read.
+instructions: instructions.md
+model:
+  default: some-model
+budget:
+  max_usd: 1
+  max_minutes: 1
+tools:
+  files: [read]
+  deny_read:
+    - ~/.secret-answers
+  shell:
+    allow: [date]
+    deny: [git push, gh, sudo]
+mcp:
+  - name: recadia-ops
+    url: http://127.0.0.1:8085/mcp
+github: none
+cannot:
+  - write anything

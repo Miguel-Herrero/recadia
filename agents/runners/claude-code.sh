@@ -5,13 +5,17 @@
 set -euo pipefail
 settings="$RUN_DIR/claude-settings.json"
 "$AGENTCONTRACT" claude-settings "$CONTRACT" >"$settings"
+mcp="$RUN_DIR/claude-mcp.json"
+"$AGENTCONTRACT" claude-mcp "$CONTRACT" >"$mcp"
 version="$(claude --version | awk '{print $1}')"
 cd "$WORKTREE"
 status=0
-# Only the repository's own settings: no user memory, plugins, hooks or MCP servers.
+# Only the repository's own settings: no user memory, plugins or hooks, and no MCP server but
+# the ones the contract lists (none, for most agents).
 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "$(cat "$PROMPT_FILE")" \
   --model "$MODEL" \
   --settings "$settings" \
+  --mcp-config "$mcp" \
   --setting-sources project \
   --strict-mcp-config \
   --permission-mode dontAsk \

@@ -21,6 +21,7 @@ never stored. Nothing else looks broken, which is why this alert exists. The ale
     | `reason` | Meaning |
     |---|---|
     | `max_deliveries` | The handler kept failing until the attempts (`MaxDeliver`) ran out. Usually a dependency was down for too long, or the event triggers a bug |
+    | `max_deliveries_advisory` | Same as `max_deliveries`, but the service did not see the last attempt end (the handler hung longer than the acknowledgement wait, or the process died); JetStream's own notice was counted instead |
     | `invalid` | The handler said the event can never succeed (bad data) |
     | `malformed` | The message could not be decoded; `event_type` is `unknown` |
 
@@ -74,6 +75,22 @@ line above, and `subject` from the `event_type`:
 Replay creates a new stream entry, so an event that fails again is counted again. This runbook does
 not cover production: there the same two steps run with the platform's NATS credentials, held by the
 team that owns messaging.
+
+## Known limits
+
+- **A series that appears above 0 fires once.** The first event a service ever gives up on creates
+  its counter series already at 1, and so does every restart after the series went stale. The alert
+  counts that as an event (otherwise the very first one would be missed), so it fires for 10 minutes.
+  If you find a restart and no `giving up on event` / `dropping` log line in that window, it was
+  this: resolve it, there is nothing to replay.
+- **The advisory is not kept.** The `max_deliveries_advisory` count comes from a core NATS message
+  JetStream publishes once. If the service was down or disconnected at that moment, that event is
+  not counted. Search the logs of the service for the attempts, or compare the consumer's pending
+  and redelivered counts with `nats consumer info <stream> <consumer>`.
+- **An event gone from the stream** (older than seven days) is counted with `event_type="unknown"`
+  and cannot be replayed.
+- **city-view is not covered.** Its consumer is ephemeral and ordered: it never acknowledges, has no
+  attempt limit, and starts again from the stream, so it has nothing to give up on.
 
 ## Escalate
 

@@ -23,6 +23,7 @@ import (
 	"github.com/Miguel-Herrero/recadia/services/city-view/internal/adapters/telemetry"
 	"github.com/Miguel-Herrero/recadia/services/city-view/internal/app"
 	"github.com/Miguel-Herrero/recadia/services/city-view/internal/domain"
+	"github.com/Miguel-Herrero/recadia/services/city-view/internal/ports"
 )
 
 func main() {
@@ -55,10 +56,11 @@ func run() error {
 		return err
 	}
 	meter := otel.Meter(serviceName)
-	metrics, err := telemetry.NewMetrics(meter, []string{"position", "order", "assignment"}, domain.ChangeKinds)
+	otelMetrics, err := telemetry.NewMetrics(meter, []string{"position", "order", "assignment"}, domain.ChangeKinds)
 	if err != nil {
 		return err
 	}
+	var metrics ports.Metrics = otelMetrics // what the use case and the HTTP adapter know it as
 
 	nc, err := nats.Connect(cfg.NATSURL, nats.Name(serviceName), nats.Timeout(5*time.Second), nats.MaxReconnects(-1))
 	if err != nil {

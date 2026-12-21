@@ -71,13 +71,13 @@ type sse struct {
 }
 
 // watch connects like a browser does and returns what it receives, until the stream ends.
-func watch(t *testing.T, ctx context.Context, url string) (<-chan sse, *http.Response) {
+func watch(t *testing.T, ctx context.Context, url string) (<-chan sse, string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/events", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req) //nolint:bodyclose // closed by the reader goroutine below
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,21 @@ func watch(t *testing.T, ctx context.Context, url string) (<-chan sse, *http.Res
 			}
 		}
 	}()
-	return out, resp
+	return out, resp.Header.Get("Content-Type")
+}
+
+// request is a plain request of a given method; the caller closes the body.
+func request(t *testing.T, method, url string, body io.Reader) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), method, url, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
 }
 
 func next(t *testing.T, ch <-chan sse, within time.Duration) sse {
@@ -151,8 +165,8 @@ func TestAConnectingBrowserGetsTheMapSettingsAndTheCityWithinTwoSeconds(t *testi
 	defer cancel()
 
 	began := time.Now()
-	ch, resp := watch(t, ctx, srv.URL)
-	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+	ch, ct := watch(t, ctx, srv.URL)
+	if ct != "text/event-stream" {
 		t.Fatalf("Content-Type = %q", ct)
 	}
 	cfg := next(t, ch, 2*time.Second)
@@ -289,10 +303,7 @@ func TestTheStreamEndsWhenTheServiceStops(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the stream is still open")
 	}
-	resp, err := http.Get(srv.URL + "/events")
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := request(t, http.MethodGet, srv.URL+"/events", http.NoBody)
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusServiceUnavailable || resp.Header.Get("Retry-After") == "" {
 		t.Errorf("after stopping: %s, Retry-After %q", resp.Status, resp.Header.Get("Retry-After"))
@@ -307,31 +318,32 @@ func TestTooManyBrowsersAreTurnedAwayPolitely(t *testing.T) {
 	defer cancel()
 	ch, _ := watch(t, ctx, srv.URL)
 	next(t, ch, time.Second)
-	resp, err := http.Get(srv.URL + "/events")
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := request(t, http.MethodGet, srv.URL+"/events", http.NoBody)
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusServiceUnavailable || resp.Header.Get("Retry-After") == "" {
 		t.Errorf("got %s, Retry-After %q", resp.Status, resp.Header.Get("Retry-After"))
 	}
 }
 
-func get(t *testing.T, url string) (*http.Response, string) {
+// reply is what a test needs of a response whose body has been read and closed.
+type reply struct {
+	StatusCode int
+	Status     string
+	Header     http.Header
+}
+
+func get(t *testing.T, url string) (reply, string) {
 	t.Helper()
-	resp, err := http.Get(url)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := request(t, http.MethodGet, url, http.NoBody)
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
-	return resp, string(b)
+	return reply{StatusCode: resp.StatusCode, Status: resp.Status, Header: resp.Header}, string(b)
 }
 
 func TestThePageLoadsTheMapAndReadsOnlyTheStream(t *testing.T) {
 	_, srv, _ := start(t, app.DefaultSettings())
 	resp, index := get(t, srv.URL+"/")
-	if resp.StatusCode != 200 || !strings.Contains(index, "maplibre-gl") || !strings.Contains(index, `src="app.js"`) {
+	if resp.StatusCode != http.StatusOK || !strings.Contains(index, "maplibre-gl") || !strings.Contains(index, `src="app.js"`) {
 		t.Fatalf("index: %s", resp.Status)
 	}
 	if got := resp.Header.Get("Referrer-Policy"); got == "no-referrer" || got == "" {
@@ -354,10 +366,7 @@ func TestThePageLoadsTheMapAndReadsOnlyTheStream(t *testing.T) {
 func TestOnlyReadsAreAccepted(t *testing.T) {
 	_, srv, _ := start(t, app.DefaultSettings())
 	for _, path := range []string{"/", "/events", "/healthz"} {
-		resp, err := http.Post(srv.URL+path, "application/json", strings.NewReader("{}"))
-		if err != nil {
-			t.Fatal(err)
-		}
+		resp := request(t, http.MethodPost, srv.URL+path, strings.NewReader("{}"))
 		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusMethodNotAllowed {
 			t.Errorf("POST %s: %s", path, resp.Status)
@@ -380,18 +389,18 @@ func TestReadinessFollowsItsChecksAndDraining(t *testing.T) {
 	}
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	if resp, _ := get(t, srv.URL+"/readyz"); resp.StatusCode != 503 {
+	if resp, _ := get(t, srv.URL+"/readyz"); resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("before the history is read: %s", resp.Status)
 	}
-	if resp, _ := get(t, srv.URL+"/healthz"); resp.StatusCode != 200 {
+	if resp, _ := get(t, srv.URL+"/healthz"); resp.StatusCode != http.StatusOK {
 		t.Errorf("liveness: %s", resp.Status)
 	}
 	ready.Store(true)
-	if resp, _ := get(t, srv.URL+"/readyz"); resp.StatusCode != 200 {
+	if resp, _ := get(t, srv.URL+"/readyz"); resp.StatusCode != http.StatusOK {
 		t.Errorf("ready: %s", resp.Status)
 	}
 	health.Drain()
-	if resp, _ := get(t, srv.URL+"/readyz"); resp.StatusCode != 503 {
+	if resp, _ := get(t, srv.URL+"/readyz"); resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("draining: %s", resp.Status)
 	}
 }

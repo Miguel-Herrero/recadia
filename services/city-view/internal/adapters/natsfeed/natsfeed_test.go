@@ -138,7 +138,12 @@ func TestAViewWaitsForStreamsThatAppearLaterAndIsReadyOnceTheyAreRead(t *testing
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- feed.Run(ctx) }()
-	defer func() { cancel(); <-done }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	}()
 
 	time.Sleep(time.Second)
 	if feed.CaughtUp() {

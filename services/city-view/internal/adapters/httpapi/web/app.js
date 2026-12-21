@@ -1,0 +1,206 @@
+// The live view of the city. Data reaches this page by one Server-Sent Events stream and by
+// nothing else: /events first sends the whole state ("snapshot"), then every change. The state
+// is held in two maps and drawn from them, so a reconnect only has to replace them.
+(function () {
+  'use strict';
+
+  const couriers = new Map(); // id -> {id, lat, lng}
+  const orders = new Map(); // id -> {id, shop, state, pickup, dropoff, courier}
+
+  // What the evidence reads: counts of what was streamed to this page, by event type, and what
+  // is drawn now.
+  const view = (window.__view = {
+    counts: {},
+    snapshots: 0,
+    moves: 0, // position updates that changed where a courier is
+    opened: 0,
+    assigned: 0,
+    closed: 0,
+    maxLines: 0,
+    connected: false,
+    mapReady: false,
+    drawn: { couriers: 0, orders: 0, lines: 0 },
+  });
+
+  const el = (id) => document.getElementById(id);
+  let delivered = 0;
+
+  function count(type) {
+    view.counts[type] = (view.counts[type] || 0) + 1;
+  }
+
+  function replaceState(snap) {
+    couriers.clear();
+    orders.clear();
+    for (const c of snap.couriers || []) couriers.set(c.id, c);
+    for (const o of snap.orders || []) orders.set(o.id, o);
+  }
+
+  const handlers = {
+    // How to draw the map: the first thing the stream says, so that the page needs no other request.
+    config(d) {
+      if (!map) startMap(d);
+    },
+    snapshot(d) {
+      view.snapshots++;
+      replaceState(d);
+    },
+    position(d) {
+      const c = d.courier;
+      const before = couriers.get(c.id);
+      if (!before || before.lat !== c.lat || before.lng !== c.lng) view.moves++;
+      couriers.set(c.id, c);
+    },
+    courier_gone(d) {
+      couriers.delete(d.id);
+    },
+    order_opened(d) {
+      view.opened++;
+      orders.set(d.order.id, d.order);
+    },
+    order_updated(d) {
+      orders.set(d.order.id, d.order);
+    },
+    assigned(d) {
+      view.assigned++;
+      orders.set(d.order.id, d.order);
+    },
+    order_closed(d) {
+      view.closed++;
+      if (orders.delete(d.id) && d.state === 'delivered') delivered++;
+    },
+  };
+
+  function connect() {
+    const source = new EventSource('events');
+    source.onopen = () => setStatus('live', 'live');
+    source.onerror = () => {
+      // The browser retries by itself, after the delay the server asked for, and is given the
+      // whole state again.
+      setStatus('reconnecting', 'reconnecting…');
+    };
+    for (const type of Object.keys(handlers)) {
+      source.addEventListener(type, (ev) => {
+        let data;
+        try {
+          data = JSON.parse(ev.data);
+        } catch (e) {
+          return;
+        }
+        count(type);
+        handlers[type](data);
+        scheduleRender();
+      });
+    }
+  }
+
+  function setStatus(state, text) {
+    view.connected = state === 'live';
+    const s = el('status');
+    s.dataset.state = state;
+    s.textContent = text;
+  }
+
+  // ---- drawing ----
+
+  let map = null;
+  let pending = false;
+  let fitted = false;
+
+  function scheduleRender() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(render);
+  }
+
+  function features() {
+    const cs = [];
+    for (const c of couriers.values()) {
+      cs.push({ type: 'Feature', properties: { id: c.id }, geometry: { type: 'Point', coordinates: [c.lng, c.lat] } });
+    }
+    const os = [];
+    const ls = [];
+    for (const o of orders.values()) {
+      os.push({
+        type: 'Feature',
+        properties: { id: o.id, state: o.state, carried: o.state === 'picked_up' ? 1 : 0 },
+        geometry: { type: 'Point', coordinates: [o.pickup.lng, o.pickup.lat] },
+      });
+      const c = o.courier && couriers.get(o.courier);
+      if (c) {
+        const target = o.state === 'picked_up' && o.dropoff ? o.dropoff : o.pickup;
+        ls.push({
+          type: 'Feature',
+          properties: { order: o.id, courier: c.id },
+          geometry: { type: 'LineString', coordinates: [[c.lng, c.lat], [target.lng, target.lat]] },
+        });
+      }
+    }
+    return { cs, os, ls };
+  }
+
+  function render() {
+    pending = false;
+    const { cs, os, ls } = features();
+    view.drawn = { couriers: cs.length, orders: os.length, lines: ls.length };
+    view.maxLines = Math.max(view.maxLines, ls.length);
+    el('n-couriers').textContent = cs.length;
+    el('n-orders').textContent = os.length;
+    el('n-lines').textContent = ls.length;
+    el('n-delivered').textContent = delivered;
+    if (!map || !view.mapReady) return;
+    map.getSource('couriers').setData({ type: 'FeatureCollection', features: cs });
+    map.getSource('orders').setData({ type: 'FeatureCollection', features: os });
+    map.getSource('links').setData({ type: 'FeatureCollection', features: ls });
+    if (!fitted && cs.length + os.length > 0) {
+      fitted = true;
+      const b = new maplibregl.LngLatBounds();
+      for (const f of cs.concat(os)) b.extend(f.geometry.coordinates);
+      map.fitBounds(b, { padding: 80, maxZoom: 15, duration: 0 });
+    }
+  }
+
+  function startMap(cfg) {
+    if (typeof maplibregl === 'undefined') {
+      setStatus('connecting', 'the map library did not load; counts still update');
+      return;
+    }
+    map = new maplibregl.Map({
+      container: 'map',
+      center: [cfg.center[1], cfg.center[0]],
+      zoom: cfg.zoom,
+      maxZoom: cfg.max_zoom,
+      // The attribution the tile provider's policy asks for is part of the map, always visible.
+      attributionControl: { compact: false, customAttribution: cfg.attribution },
+      style: {
+        version: 8,
+        sources: {
+          tiles: { type: 'raster', tiles: [cfg.tile_url], tileSize: 256, maxzoom: cfg.max_zoom },
+        },
+        layers: [{ id: 'tiles', type: 'raster', source: 'tiles' }],
+      },
+    });
+    map.on('load', () => {
+      const empty = { type: 'FeatureCollection', features: [] };
+      for (const id of ['links', 'orders', 'couriers']) map.addSource(id, { type: 'geojson', data: empty });
+      map.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': '#1b1f24', 'line-width': 2, 'line-opacity': 0.7 } });
+      map.addLayer({
+        id: 'orders', type: 'circle', source: 'orders',
+        paint: {
+          'circle-radius': 8,
+          'circle-color': ['case', ['==', ['get', 'carried'], 1], '#0969da', '#bf8700'],
+          'circle-stroke-color': '#fff', 'circle-stroke-width': 2,
+        },
+      });
+      map.addLayer({
+        id: 'couriers', type: 'circle', source: 'couriers',
+        paint: { 'circle-radius': 5, 'circle-color': '#d1242f', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 },
+      });
+      view.mapReady = true;
+      scheduleRender();
+    });
+  }
+
+  // The stream does not wait for the map: counts and state are right even if tiles are slow.
+  connect();
+})();

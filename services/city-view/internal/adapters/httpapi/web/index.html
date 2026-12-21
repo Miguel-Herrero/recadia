@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Recadia: the city, live</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.0/dist/maplibre-gl.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="Map of couriers and orders"></div>
+  <aside id="panel">
+    <h1>The city, live</h1>
+    <p id="status" class="status" data-state="connecting">connecting…</p>
+    <dl>
+      <dt><span class="key courier"></span>Couriers</dt><dd id="n-couriers">0</dd>
+      <dt><span class="key order"></span>Open orders</dt><dd id="n-orders">0</dd>
+      <dt><span class="key line"></span>Assigned</dt><dd id="n-lines">0</dd>
+      <dt>Delivered</dt><dd id="n-delivered">0</dd>
+    </dl>
+    <p class="hint">Red dots are couriers. Larger rings are orders: amber while they wait at a shop, blue once a courier has them. A line joins a courier to the order they are going for. Courier ids are pseudonyms.</p>
+  </aside>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.0/dist/maplibre-gl.js" crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+</html>

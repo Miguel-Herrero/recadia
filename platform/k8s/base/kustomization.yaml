@@ -1,6 +1,6 @@
 # Recadia on Kubernetes: the infrastructure the services need and every service in services/.
 # Plain Kustomize with no cluster-specific value: an overlay chooses images and namespace, so
-# Argo CD can reuse this base later (ADR 0018). scripts/env/check-manifests.sh checks that every directory
+# Argo CD can reuse this base later (ADR 0019). scripts/env/check-manifests.sh checks that every directory
 # in services/ has a manifest listed here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

@@ -35,8 +35,8 @@ echo "  $wf: pull_request trigger, both evidence commands, env-down under always
 
 echo
 echo "3) an ADR records the choice, and the base names no cluster:"
-grep -l 'Kustomize' docs/adr/0018-*.md >/dev/null
-echo "  $(ls docs/adr/0018-*.md)"
+grep -l 'Kustomize' docs/adr/0019-*.md >/dev/null
+echo "  $(ls docs/adr/0019-*.md)"
 
 echo
 echo "4) make env-up creates the cluster and waits until everything is ready:"

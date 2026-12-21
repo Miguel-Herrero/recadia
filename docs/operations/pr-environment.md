@@ -1,7 +1,7 @@
 # Pull request environment (kind)
 
 Every service in `services/`, and the infrastructure it needs, on a throwaway Kubernetes cluster
-built from the images of your checkout ([ADR 0018](../adr/0018-pr-environment-on-kind-with-kustomize.md)).
+built from the images of your checkout ([ADR 0019](../adr/0019-pr-environment-on-kind-with-kustomize.md)).
 The lite profile is still the quick loop; this is the one that looks like a deployment.
 
 ```bash

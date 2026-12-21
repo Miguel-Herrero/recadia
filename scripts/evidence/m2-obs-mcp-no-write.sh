@@ -5,7 +5,7 @@ source scripts/lib/lite-prometheus.sh
 make --no-print-directory up >/dev/null
 set -a; source "${ENV_FILE:-.env.example}"; source platform/lite/.state/obs-mcp.env; set +a
 grafana="http://127.0.0.1:${GRAFANA_PORT:-3000}"
-client=scripts/lib/obs_mcp.py
+client=scripts/lib/mcp_client.py
 shipped="http://127.0.0.1:${OBS_MCP_PORT:-8100}/mcp"
 # Grafana as an administrator (the lite Grafana has no login), to look at what exists.
 admin() { curl -sf --max-time 10 -u admin:admin "$@"; }

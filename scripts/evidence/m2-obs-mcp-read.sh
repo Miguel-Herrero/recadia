@@ -5,7 +5,7 @@ source scripts/lib/lite-prometheus.sh
 source scripts/lib/orders-service.sh
 set -a; source "${ENV_FILE:-.env.example}"; set +a
 mcp="http://127.0.0.1:${OBS_MCP_PORT:-8100}/mcp"
-client=scripts/lib/obs_mcp.py
+client=scripts/lib/mcp_client.py
 orders="http://127.0.0.1:${ORDERS_HTTP_PORT:-8080}"
 
 # retry <what> <command...>: the command runs up to 40 times, 3 s apart, until it succeeds.

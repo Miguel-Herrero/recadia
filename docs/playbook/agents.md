@@ -135,6 +135,35 @@ Logs come from `log-shipper`, which forwards every container's stdout to Loki la
 `service_name`. Writes are refused by Grafana itself, not only hidden:
 `make evidence AC=m2-obs-mcp-no-write`.
 
+## Looking at the test city (Kubernetes)
+
+The pull request environment ([ADR 0019](../adr/0019-pr-environment-on-kind-with-kustomize.md))
+runs a Kubernetes MCP server ([ADR 0020](../adr/0020-kubernetes-mcp.md)) next to the services. It
+answers as a ServiceAccount whose Role in the namespace `recadia` allows `get`, `list` and `watch`
+on pods, their logs, events, services, Deployments and a few more workload kinds: an agent can see
+which pods run, which restart and what they printed, and Kubernetes refuses anything else (exec,
+delete, scale, patch, Secrets). The builder is not connected to it yet: that is a change to its
+contract.
+
+The server is not published outside the cluster. A runner reaches it through a port-forward bound
+to the loopback:
+
+```bash
+make env-up                                   # once
+make env-mcp                                  # port-forward to http://127.0.0.1:8101/mcp (K8S_MCP_PORT changes it)
+claude mcp add --transport http recadia-k8s http://127.0.0.1:8101/mcp
+```
+
+For another harness, point its MCP configuration at the same URL with the streamable HTTP
+transport. The client holds no credential; the person who runs `make env-mcp` needs a kubeconfig
+for the cluster. Useful tools: `pods_list_in_namespace` (`namespace: recadia`), `pods_get`,
+`pods_log` (`name`, `namespace`, optionally `previous: true` for the last crashed container),
+`events_list` (`namespace: recadia`) and `resources_get` / `resources_list` for Deployments
+(`apiVersion: apps/v1`, `kind: Deployment`), whose status is the rollout status.
+
+`make evidence AC=m2-k8s-mcp-read` checks that listing and logs work, and
+`make evidence AC=m2-k8s-mcp-no-write` that Kubernetes itself refuses the writes.
+
 ## Runners
 
 | Runner | Harness | Notes |

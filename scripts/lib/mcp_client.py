@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""A minimal MCP client (streamable HTTP), for the observability MCP server's evidence.
+"""A minimal MCP client (streamable HTTP), for the evidence of the MCP servers.
 
-    obs_mcp.py <url> tools [<tool>]           print the names of the tools offered, one per line
+    mcp_client.py <url> tools [<tool>]        print the names of the tools offered, one per line
                                               (after <tool>, its input schema)
-    obs_mcp.py <url> call <tool> '<json>'     call a tool, print its text result
+    mcp_client.py <url> call <tool> '<json>'  call a tool, print its text result
 
 Exit status: 0 the tool answered, 1 the tool or the server refused (message on stderr), 2 usage.
 """

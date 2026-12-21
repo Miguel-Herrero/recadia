@@ -1,0 +1,71 @@
+# The ops gateway for agents (ADR 0024): named, read-only questions over orders and dispatch, as
+# HTTP and MCP. In the lite profile it reads with a MySQL account that can only select the columns
+# it needs; the clusters of this repository are disposable and have only the root account, so here
+# it connects as root. Only SELECT statements written in the code reach the database, and
+# the masking key is derived from the root password, which is a laptop-only value. See the
+# limits in the ADR before using this anywhere that is not.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-gateway
+  labels: {app.kubernetes.io/name: ops-gateway, app.kubernetes.io/part-of: recadia}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: ops-gateway}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: ops-gateway, app.kubernetes.io/part-of: recadia}
+    spec:
+      # 65532 is the distroless "nonroot" user; the kubelet cannot check a user given by name.
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: ops-gateway
+          image: ghcr.io/miguel-herrero/recadia/ops-gateway:main
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            # MYSQL_ROOT_PASSWORD must come before the variables that expand it.
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: mysql, key: root-password}}
+            - {name: OPS_READ_DSN, value: "root:$(MYSQL_ROOT_PASSWORD)@tcp(mysql:3306)/"}
+            - {name: OPS_AUDIT_DSN, value: "root:$(MYSQL_ROOT_PASSWORD)@tcp(mysql:3306)/recadia_ops"}
+            - {name: OPS_MASK_KEY, value: "$(MYSQL_ROOT_PASSWORD)-ops-gateway-mask-key"}
+            - {name: DRAIN_DELAY, value: 1s}
+            - {name: SHUTDOWN_TIMEOUT, value: 8s}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-gateway
+  labels: {app.kubernetes.io/name: ops-gateway, app.kubernetes.io/part-of: recadia}
+spec:
+  selector: {app.kubernetes.io/name: ops-gateway}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ops-gateway
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: ops-gateway}

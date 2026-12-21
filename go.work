@@ -6,5 +6,6 @@ use (
 	./services/city-view
 	./services/courier-location
 	./services/dispatch
+	./services/ops-gateway
 	./services/orders
 )

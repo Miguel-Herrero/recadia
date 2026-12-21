@@ -13,7 +13,7 @@ systems break.
 | **Fiscal** | `invoicing` | Every invoice valid, numbered without gaps, on time |
 | **Ops tools** | `backoffice` | Support resolves issues fast and safely |
 | **Mobile** | `apps/` (from M6) | Released app versions keep working |
-| **Platform** | `edge`, `identity`, `platform/`, `gitops/`, `agents/`, CI | Paved road, safe deploys, observability, the AI-SDLC itself |
+| **Platform** | `edge`, `identity`, `ops-gateway`, `platform/`, `gitops/`, `agents/`, CI | Paved road, safe deploys, observability, the AI-SDLC itself |
 
 Rules:
 - Every service has exactly one owning team, declared in its README and in CODEOWNERS.

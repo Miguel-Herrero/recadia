@@ -13,6 +13,7 @@ images:
   - {name: ghcr.io/miguel-herrero/recadia/dispatch, newName: recadia-dispatch, newTag: env}
   - {name: ghcr.io/miguel-herrero/recadia/city-sim, newName: recadia-city-sim, newTag: env}
   - {name: ghcr.io/miguel-herrero/recadia/city-view, newName: recadia-city-view, newTag: env}
+  - {name: ghcr.io/miguel-herrero/recadia/ops-gateway, newName: recadia-ops-gateway, newTag: env}
 patches:
   # The images are only on the nodes: never pull them.
   - target: {kind: Deployment, labelSelector: "app.kubernetes.io/part-of=recadia"}

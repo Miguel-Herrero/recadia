@@ -16,6 +16,8 @@ tests:
         values: '1x10'
       - series: 'target_info{job="city-view"}'
         values: '1x10'
+      - series: 'target_info{job="ops-gateway"}'
+        values: '1x10'
     alert_rule_test:
       - eval_time: 6m
         alertname: ServiceDown
@@ -40,6 +42,8 @@ tests:
       - series: 'target_info{job="city-sim"}'
         values: '1x10'
       - series: 'target_info{job="city-view"}'
+        values: '1x10'
+      - series: 'target_info{job="ops-gateway"}'
         values: '1x10'
     alert_rule_test:
       - eval_time: 6m
@@ -66,6 +70,8 @@ tests:
         values: '1x10'
       - series: 'target_info{job="city-view"}'
         values: '1x10'
+      - series: 'target_info{job="ops-gateway"}'
+        values: '1x10'
     alert_rule_test:
       - eval_time: 6m
         alertname: ServiceDown
@@ -90,6 +96,8 @@ tests:
       - series: 'target_info{job="city-sim"}'
         values: '1x4'
       - series: 'target_info{job="city-view"}'
+        values: '1x10'
+      - series: 'target_info{job="ops-gateway"}'
         values: '1x10'
     alert_rule_test:
       - eval_time: 6m
@@ -116,6 +124,8 @@ tests:
         values: '1x10'
       - series: 'target_info{job="city-view"}'
         values: '1x4'
+      - series: 'target_info{job="ops-gateway"}'
+        values: '1x10'
     alert_rule_test:
       - eval_time: 6m
         alertname: ServiceDown
@@ -126,6 +136,34 @@ tests:
           - exp_labels: {job: city-view, team: logistics, severity: page}
             exp_annotations:
               summary: "city-view: no metrics received for 3 minutes; the service is expected to be running."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
+
+  # ops-gateway stops while the others keep reporting: the alert names ops-gateway only, and
+  # routes it to the platform team.
+  - interval: 1m
+    input_series:
+      - series: 'target_info{job="orders"}'
+        values: '1x10'
+      - series: 'target_info{job="courier-location"}'
+        values: '1x10'
+      - series: 'target_info{job="dispatch"}'
+        values: '1x10'
+      - series: 'target_info{job="city-sim"}'
+        values: '1x10'
+      - series: 'target_info{job="city-view"}'
+        values: '1x10'
+      - series: 'target_info{job="ops-gateway"}'
+        values: '1x4'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ServiceDown
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {job: ops-gateway, team: platform, severity: page}
+            exp_annotations:
+              summary: "ops-gateway: no metrics received for 3 minutes; the service is expected to be running."
               runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
 
   # No expected service ever started: no series at all for them. All of them still fire,
@@ -154,6 +192,10 @@ tests:
             exp_annotations:
               summary: "dispatch: no metrics received for 3 minutes; the service is expected to be running."
               runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
+          - exp_labels: {job: ops-gateway, team: platform, severity: page}
+            exp_annotations:
+              summary: "ops-gateway: no metrics received for 3 minutes; the service is expected to be running."
+              runbook_url: https://miguel-herrero.github.io/recadia/runbooks/service-down/
           - exp_labels: {job: orders, team: logistics, severity: page}
             exp_annotations:
               summary: "orders: no metrics received for 3 minutes; the service is expected to be running."
@@ -172,6 +214,8 @@ tests:
         values: '1x30'
       - series: 'target_info{job="city-view"}'
         values: '1x30'
+      - series: 'target_info{job="ops-gateway"}'
+        values: '1x30'
     alert_rule_test:
       - eval_time: 30m
         alertname: ServiceDown
@@ -189,6 +233,8 @@ tests:
       - series: 'target_info{job="city-sim"}'
         values: '1x15'
       - series: 'target_info{job="city-view"}'
+        values: '1x15'
+      - series: 'target_info{job="ops-gateway"}'
         values: '1x15'
     alert_rule_test:
       - eval_time: 7m
@@ -210,6 +256,8 @@ tests:
       - series: 'target_info{job="city-sim"}'
         values: '1x20'
       - series: 'target_info{job="city-view"}'
+        values: '1x20'
+      - series: 'target_info{job="ops-gateway"}'
         values: '1x20'
     alert_rule_test:
       - eval_time: 9m

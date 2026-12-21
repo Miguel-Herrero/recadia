@@ -3,7 +3,8 @@
 #   lite_compose <args...>      docker compose on the lite profile, services included
 #   prom_get <path-and-query>   GET against Prometheus, prints the body
 #   prom_query <promql>         instant query, prints the number of series returned
-#   alert_state <name>          prints "firing", "pending" or "inactive"
+#   alert_state <name> [<json>] prints "firing", "pending" or "inactive"; with a JSON object of
+#                               labels, only alerts carrying all of them count
 
 lite_compose() {
   docker compose -f platform/lite/compose.yaml --env-file "${ENV_FILE:-.env.example}" --profile services "$@"
@@ -39,6 +40,8 @@ alert_state() {
   prom_get /api/v1/alerts | python3 -c '
 import json, sys
 name = sys.argv[1]
-states = [a["state"] for a in json.load(sys.stdin)["data"]["alerts"] if a["labels"].get("alertname") == name]
-print("firing" if "firing" in states else "pending" if "pending" in states else "inactive")' "$1"
+want = json.loads(sys.argv[2]) if sys.argv[2] else {}
+states = [a["state"] for a in json.load(sys.stdin)["data"]["alerts"]
+          if a["labels"].get("alertname") == name and all(a["labels"].get(k) == v for k, v in want.items())]
+print("firing" if "firing" in states else "pending" if "pending" in states else "inactive")' "$1" "${2:-}"
 }

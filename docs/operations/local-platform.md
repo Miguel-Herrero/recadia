@@ -92,6 +92,11 @@ The lite Prometheus sends every firing alert to `alertmanager`, which does two t
 on-call rotations, and routing in the full profile, which has no Alertmanager yet. Alertmanager keeps its
 state (silences, what it already sent) in a volume that `make reset` deletes.
 
+`make incident NAME=<name>` breaks the running city on purpose, and `make incident-stop NAME=<name>`
+mends it (`dispatch-down`, `bus-down`, `no-couriers`). Each run writes what was broken, when, and
+which alert should fire to `~/.recadia/incident-truth`, outside the checkout
+([seeded incidents](../reference/incident-catalog.md#seeded-incidents)).
+
 Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
 MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).
 

@@ -58,8 +58,10 @@ being shown the project can see what it does without reading a dashboard.
   Content-Security-Policy allows scripts and stylesheets from `'self'` only, tiles and tile
   requests from the origin of `TILE_URL` only, and nothing else (`default-src 'none'`). A
   `TILE_URL` whose host is a template is therefore refused at start.
-  To update MapLibre: replace the files with the release's `dist` files, run `shasum -a 256` into
-  `SHA256SUMS`, and update the two `integrity` values in `index.html`. Updates are by hand: automatic
+  MapLibre is BSD-3-Clause, so its `LICENSE.txt` (from the same package) sits next to the files and
+  is recorded in `SHA256SUMS` too.
+  To update MapLibre: replace the files with the release's `dist` files and its `LICENSE.txt`, run
+  `shasum -a 256` into `SHA256SUMS`, and update the two `integrity` values in `index.html`. Updates are by hand: automatic
   ones (Renovate) are out of scope.
 
 **Consequences.**

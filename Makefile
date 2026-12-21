@@ -12,7 +12,7 @@ MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -p
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test test-short check evidence prediction-checkevidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agent-evals agents-check migrate-hash
+.PHONY: help lint arch test test-short check evidence prediction-check evidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agent-evals agents-check migrate-hash
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'

@@ -1,0 +1,92 @@
+package domain
+
+import (
+	"fmt"
+	"regexp"
+	"time"
+)
+
+// Request is one call, however it arrived (HTTP or MCP).
+type Request struct {
+	// Caller is who asks: an agent or a person, as "agent:builder". It is claimed, not proven: real
+	// identity is a later issue (ADR 0023).
+	Caller string
+	// Purpose is the issue or alert the call acts for: "issue:85" or "alert:ServiceDown".
+	Purpose   string
+	Operation string
+	Arguments map[string]any
+}
+
+var (
+	callerRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{1,63}$`)
+	purposeRE = regexp.MustCompile(`^(issue:[0-9]{1,9}|alert:[A-Za-z][A-Za-z0-9_]{1,99})$`)
+)
+
+// CheckIdentity refuses a call that does not say who asks and what for. The purpose has a fixed
+// shape on purpose: it names an issue or an alert and cannot carry free text.
+func (r Request) CheckIdentity() error {
+	if r.Caller == "" {
+		return fmt.Errorf("%w: a call needs a caller, such as \"agent:builder\"", ErrRefused)
+	}
+	if !callerRE.MatchString(r.Caller) {
+		return fmt.Errorf("%w: the caller must be lower-case letters, digits and . _ : -, such as \"agent:builder\"", ErrRefused)
+	}
+	if r.Purpose == "" {
+		return fmt.Errorf("%w: a call needs the issue or alert it acts for, such as \"issue:85\" or \"alert:ServiceDown\"", ErrRefused)
+	}
+	if !purposeRE.MatchString(r.Purpose) {
+		return fmt.Errorf("%w: the purpose must be \"issue:<number>\" or \"alert:<name>\"", ErrRefused)
+	}
+	return nil
+}
+
+// Cut says an answer was stopped at a limit.
+type Cut struct {
+	// By is "rows" or "time".
+	By      string `json:"by"`
+	Limit   string `json:"limit"`
+	Message string `json:"message"`
+}
+
+// Row is one line of an answer, already masked. Its "kind" says what it is.
+type Row map[string]any
+
+// Result is what a call answers.
+type Result struct {
+	Operation string `json:"operation"`
+	Rows      []Row  `json:"rows"`
+	RowCount  int    `json:"row_count"`
+	// Cut is present when the answer is not the whole answer.
+	Cut *Cut `json:"cut,omitempty"`
+}
+
+// AuditEntry is what is kept of every call.
+type AuditEntry struct {
+	At        time.Time
+	Caller    string
+	Purpose   string
+	Operation string
+	// Arguments is the JSON the caller sent, cut to a fixed size.
+	Arguments string
+	// Outcome is ok, cut, refused, unknown_operation, invalid_arguments, not_found or error.
+	Outcome string
+	Rows    int
+	Detail  string
+}
+
+// Outcomes of a call.
+const (
+	OutcomeOK               = "ok"
+	OutcomeCut              = "cut"
+	OutcomeRefused          = "refused"
+	OutcomeUnknownOperation = "unknown_operation"
+	OutcomeInvalidArguments = "invalid_arguments"
+	OutcomeNotFound         = "not_found"
+	OutcomeError            = "error"
+)
+
+// Outcomes lists them all.
+var Outcomes = []string{
+	OutcomeOK, OutcomeCut, OutcomeRefused, OutcomeUnknownOperation,
+	OutcomeInvalidArguments, OutcomeNotFound, OutcomeError,
+}

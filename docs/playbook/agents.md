@@ -48,6 +48,37 @@ something.
    - `transcript.jsonl`: every tool call and its result, to check the agent's claims against what
      it actually ran.
 
+## The auditor
+
+```bash
+make agent AGENT=auditor PR=<n>               # audit a pull request; the runner posts the verdict on it
+make agent AGENT=auditor PR=<n> ISSUE=<n>     # name the issue when GitHub does not link it (a stacked pull request)
+make agent-evals                              # the auditor's evals with the real harness; prints its score
+```
+
+The auditor re-runs every `make evidence AC=<id>` named by the pull request's issue, reads the
+evidence scripts and the diff, and gives each acceptance criterion PASS, FAIL or NOT-EVIDENCE with a
+one-line reason ([how to read it](evidence.md#reading-an-audit-verdict)). It runs in a detached
+worktree at the pull request's head commit, with the same scrubbed environment and budget rules as
+the builder, and runs against the lite profile, not an ephemeral environment.
+
+- **Blind by construction.** `scripts/agent/audit.sh` builds its prompt from the issue and the diff
+  only. It never asks GitHub for the pull request's description or comments, and the builder's run
+  record lives in `.agent-runs/`, outside the checkout. The contract also denies `git log` and
+  `git show`, so commit messages are not an easy way in. Like the other layers, this is not a
+  security boundary: the auditor runs as your user.
+- **Read and run, never write.** Its contract allows `Read` and shell commands such as `make`, and
+  no `Edit`, `Write`, `git commit`, `git push` or `gh`. If it leaves a commit or an edit in the
+  checkout anyway, the runner discards its verdict and says so.
+- **The runner posts, not the agent.** One comment with a row per criterion. A message that skips a
+  criterion or does not follow the format is not posted as a verdict: the comment says what went
+  wrong (exit 4) and the worktree is kept.
+- **Advice only.** It runs when you ask. It is not triggered by labels or by CI and it blocks nothing.
+
+The kill switch works as for the builder (`AGENT_AUDITOR_ENABLED`). Its evals are in
+`agents/auditor/evals/` (its README says what each case is);
+`scripts/agent/evals.sh --check` checks them without a model.
+
 ## Contracts
 
 Each agent is `agents/<name>/agent.yaml` plus its instructions ([ADR 0003](../adr/0003-model-agnostic-agents.md)).

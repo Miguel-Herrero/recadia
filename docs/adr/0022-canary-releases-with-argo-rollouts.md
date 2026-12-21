@@ -43,6 +43,9 @@ of image tag in `gitops/`, and a Deployment replaces its pods all at once. Epic 
   fails; the queries never default to zero (`or vector(0)`) and `full-check` rejects it. The error query
   adds zeros only for series that exist and have no 5xx, so "traffic without errors" is 0 and "no traffic"
   stays empty. A canary nobody called fails, and so does a stable version nobody called.
+  `make evidence AC=m3-canary-no-traffic` runs it: it releases a healthy image while nothing calls
+  `orders` and shows the run fails on `canary-has-traffic`, Prometheus has no request for the new pods
+  (health checks are left out of the HTTP metrics), and the Rollout is aborted at the first step.
 - **How the fault is injected.** A build tag. `services/orders/internal/adapters/httpapi/fault_on.go`
   (`-tags faultinject`) fails 30% of placing and reading orders with a 500 before anything is written, so a
   retry is safe; `fault_off.go` is the identity and is what every normal build compiles. The Dockerfile

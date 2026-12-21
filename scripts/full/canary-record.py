@@ -5,6 +5,7 @@ what the caller expects.
 Usage: kubectl get analysisrun -o json | python3 -I canary-record.py <expect> <pod template hash> <image> <step index>
   expect: promoted  every run Successful, one per gated step (two), every measurement present
           stopped   exactly one run, Failed, with the measurement that failed and its values
+          no-traffic  exactly one run, not Successful, and canary-has-traffic never passed
 """
 import json
 import sys
@@ -59,6 +60,25 @@ elif expect == "stopped":
         for m in failed:
             vals = [x.get("value") for x in m.get("measurements", [])]
             print(f"  => stopped at step {step} of the rollout: {m['name']} failed; values {vals}")
+elif expect == "no-traffic":
+    # The canary was never called: the run must fail, and the traffic measurement must never pass.
+    if len(runs) != 1:
+        problems.append(f"{len(runs)} analysis runs for this version, want 1: it must stop at the first gated step")
+    for r in runs:
+        st = r.get("status", {})
+        if st.get("phase") not in ("Failed", "Error", "Inconclusive"):
+            problems.append(f"{r['metadata']['name']} is {st.get('phase')}: a canary nobody called was not stopped")
+        traffic = [m for m in st.get("metricResults", []) if m["name"] == "canary-has-traffic"]
+        if not traffic:
+            problems.append(f"{r['metadata']['name']} has no canary-has-traffic result")
+        for m in traffic:
+            phases = [x.get("phase") for x in m.get("measurements", [])]
+            values = [x.get("value") for x in m.get("measurements", [])]
+            if m.get("successful", 0) or "Successful" in phases:
+                problems.append(f"canary-has-traffic passed with no traffic: {values}")
+            if m.get("phase") == "Successful" and m.get("failed", 0) == 0:
+                problems.append("canary-has-traffic is Successful with no traffic")
+            print(f"  => canary-has-traffic: {m.get('phase')}; measurements {phases}, values {values}")
 else:
     problems.append(f"unknown expectation {expect}")
 

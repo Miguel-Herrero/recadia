@@ -46,6 +46,16 @@ start_load() {
 }
 stop_load() { k delete pod canary-load --ignore-not-found --wait=false >/dev/null 2>&1 || true; }
 
+# prom_query <promql>: the "result" array of an instant query to the cluster's Prometheus, as JSON,
+# asked from a throwaway pod (the node has the image already).
+prom_query() {
+  local q
+  q=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$1")
+  k run "prom-query-$RANDOM" --rm -i --quiet --restart=Never --image=nats:2.15.4-alpine --command -- \
+    wget -q -T 10 -O - "http://prometheus:9090/api/v1/query?query=$q" |
+    python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["data"]["result"]))'
+}
+
 rollout_field() { k get rollout orders -o jsonpath="$1"; }
 
 # new_rs_replicas <pod template hash>: replicas of that ReplicaSet (0 when it is gone).

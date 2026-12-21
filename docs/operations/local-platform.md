@@ -126,7 +126,8 @@ without switching your current one.
   canary is aborted. Watch it with `kubectl --context k3d-recadia-full -n recadia get rollout orders -w`
   and `get analysisrun`; after an abort the Rollout's message and the failed run say which measurement failed.
   `make evidence AC=m3-canary-promotes` and `AC=m3-canary-rollback` (a test image with an injected fault, built
-  with `--build-arg GO_TAGS=faultinject`) prove both outcomes. Another service joins by following the comment
+  with `--build-arg GO_TAGS=faultinject`) prove both outcomes, and `AC=m3-canary-no-traffic` shows an uncalled
+  canary is stopped. Another service joins by following the comment
   in `gitops/envs/local/services/rollouts/orders.yaml`.
 
 ### Memory of the full profile

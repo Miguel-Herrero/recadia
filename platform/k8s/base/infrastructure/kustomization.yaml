@@ -1,0 +1,7 @@
+# What the services need: the database, the cache and the event bus. No namespace, no cluster value.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - mysql.yaml
+  - redis-cache.yaml
+  - nats.yaml

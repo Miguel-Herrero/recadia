@@ -40,11 +40,11 @@ limit; each evidence script also deletes its own cluster when it ends.
 
 | Path | What |
 |---|---|
-| `platform/k8s/base` | Plain Kustomize: one file per service and per infrastructure piece. No namespace, no cluster-specific value |
+| `platform/k8s/base` | Plain Kustomize in two parts, `infrastructure/` and `services/`: one file per service and per infrastructure piece. No namespace, no cluster-specific value. The [full profile](local-platform.md#the-full-profile-k3d-and-argo-cd) reuses both parts |
 | `platform/k8s/overlays/kind` | Namespace `recadia`, local images (`recadia-<service>:env`), never pulled |
 
-Adding a service: a manifest in `base`, a line in `base/kustomization.yaml`, an image entry in the
-overlay. `make env-check` (and so `m2-env-up`) fails until all three exist.
+Adding a service: a manifest in `base/services`, a line in `base/services/kustomization.yaml`, an
+image entry in the overlay. `make env-check` (and so `m2-env-up`) fails until all three exist.
 
 ## Known limits
 

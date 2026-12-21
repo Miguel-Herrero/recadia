@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the Kubernetes manifests without a cluster:
-#   - every directory in services/ with a Dockerfile has a manifest in platform/k8s/base, listed in
-#     its kustomization, and an image entry in the kind overlay (so a new service cannot be left out);
+#   - every directory in services/ with a Dockerfile has a manifest in platform/k8s/base/services,
+#     listed in its kustomization, and an image entry in the kind overlay (so a new service cannot be
+#     left out); the gitops/ environment is checked by scripts/full/check.sh;
 #   - both the base and the overlay render with Kustomize;
 #   - every Deployment has a readiness probe, resource requests and limits, and a PodDisruptionBudget.
 # Usage: scripts/env/check-manifests.sh
@@ -15,8 +16,8 @@ bad() { echo "check-manifests: $1" >&2; fail=1; }
 for dir in "$root"/services/*/; do
   [[ -f "$dir/Dockerfile" ]] || continue
   s="$(basename "$dir")"
-  [[ -f "$base/$s.yaml" ]] || bad "services/$s has no platform/k8s/base/$s.yaml"
-  grep -qxE "  - $s\.yaml" "$base/kustomization.yaml" || bad "$s.yaml is not listed in platform/k8s/base/kustomization.yaml"
+  [[ -f "$base/services/$s.yaml" ]] || bad "services/$s has no platform/k8s/base/services/$s.yaml"
+  grep -qxE "  - $s\.yaml" "$base/services/kustomization.yaml" || bad "$s.yaml is not listed in platform/k8s/base/services/kustomization.yaml"
   grep -q "recadia/$s," "$overlay/kustomization.yaml" || bad "no image entry for $s in platform/k8s/overlays/kind/kustomization.yaml"
   echo "  $s: manifest, kustomization entry, image entry"
 done

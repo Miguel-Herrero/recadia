@@ -1,0 +1,7 @@
+# Infrastructure of the "local" environment: the shared base, in the namespace recadia. The Secret
+# `mysql` (root password) is created by `make up PROFILE=full` and is not in git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: recadia
+resources:
+  - ../../../../platform/k8s/base/infrastructure

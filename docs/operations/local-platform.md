@@ -89,7 +89,57 @@ amd64 column is refreshed by the next CI run of the `lite` workflow. The service
 adapter tests (testcontainers) and the evidence that sends traffic run next to them: give the VM
 8 GiB (see below).
 
-The full profile (Kubernetes, M3) is budgeted separately.
+The full profile (Kubernetes, Argo CD) is measured [below](#memory-of-the-full-profile).
+
+## The full profile: k3d and Argo CD
+
+A city that stays up and changes only through the repository ([ADR 0021](../adr/0021-full-profile-k3d-and-argo-cd.md)).
+
+```bash
+make up PROFILE=full      # k3d cluster "recadia-full", Argo CD, every service; waits until all is synced and healthy
+make full-ps              # applications, their errors, pods (S=<service> adds logs)
+make down PROFILE=full    # deletes the cluster and everything in it
+```
+
+`PROFILE` defaults to `lite`, which is unchanged. The full profile refuses a Docker host that is not
+the `recadia` Colima profile (see below), because it keeps a cluster running. It needs about
+10 minutes the first time (images, Argo CD, MySQL) and takes the `kubectl` context `k3d-recadia-full`,
+without switching your current one.
+
+- `make up` builds `recadia-<service>:full` from the checkout, loads it into the node, installs Argo CD
+  (core: no UI, no login) and pushes `HEAD` to a git remote inside the cluster. **What is committed is what is
+  deployed**: uncommitted changes are not, and `make up` warns about them.
+- `gitops/envs/local` is the environment: `apps/` has one Argo CD application per concern, `infrastructure/`
+  and `services/` are Kustomizations over `platform/k8s/base` (the base of the pull request environment).
+  Applications sync on their own, prune and self-heal, so a change by hand in the cluster is undone.
+- A release is a commit that changes an image tag in `gitops/envs/local/services/kustomization.yaml`. To
+  watch Argo CD work: push a commit to `git://gitops-mirror.argocd.svc.cluster.local/recadia.git` (port-forward
+  `svc/gitops-mirror` in namespace `argocd`) as `make evidence AC=m3-gitops-sync` does.
+- Migrations run as Argo CD PreSync Jobs before the services are applied. A new `services/<s>/migrations`
+  needs its ConfigMap and Job in `gitops/envs/local/services`: `make full-check` fails until it has them.
+- `make evidence AC=m3-full-up` plays `evening-smoke` in the cluster; `make evidence AC=m3-gitops-sync`
+  changes an image through git and a replica count by hand. `FULL_KEEP=1` keeps the cluster after either.
+- The MySQL password is a Secret made by `make up` from `.env.example`; it is the one thing not in git.
+
+### Memory of the full profile
+
+Measured with `make full-memory` on 2026-12-21 (linux/arm64, Colima VM with 7.7 GiB), about 4 minutes
+after `make up PROFILE=full` finished, with no traffic:
+
+| What | Memory |
+|---|---|
+| The whole node container (k3s, containerd, every pod, page cache): what the Docker VM sees | **1.8 GiB** |
+| Pods, working set, total | about 0.8 GiB |
+| of which `mysql` | 485 MiB |
+| of which Argo CD (controller 115, repo server 35, ApplicationSet controller 20, Redis 4, git remote 1) | 175 MiB |
+| of which the services (`city-sim` 18, `city-view` 19, `courier-location` 25, `dispatch` 23, `orders` about 25: it restarted during the measurement and had no figure yet) | about 110 MiB |
+| of which `nats`, `redis-cache` | 10 MiB |
+| of which k3s add-ons (CoreDNS, local-path provisioner, metrics server) | 41 MiB |
+
+Plan for **2 GiB of the Docker VM for the cluster itself**, so the 8 GiB `recadia` VM of the Docker section
+fits the full profile with room for image builds; the lite profile must not run next to it (about 1 GiB
+more). The migration Jobs add a few tens of MiB for under a minute. Not measured: linux/amd64, under
+load (`evening-smoke` running) and with the observability stack, which the cluster does not have.
 
 ## Docker on macOS
 

@@ -65,6 +65,7 @@ nav:
           - 0018 Observability MCP: adr/0018-observability-mcp.md
           - 0019 Pull request environment: adr/0019-pr-environment-on-kind-with-kustomize.md
           - 0020 Kubernetes MCP: adr/0020-kubernetes-mcp.md
+          - 0021 Full profile: adr/0021-full-profile-k3d-and-argo-cd.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Maintainer token: operations/maintainer-token.md

@@ -1,0 +1,20 @@
+# The only object `make up PROFILE=full` hands to Argo CD (kubectl apply, once): the root of the
+# "local" environment. From here on everything is read from gitops/envs/local in the git remote
+# inside the cluster, which `make up` fills from the checkout (ADR 0021).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: recadia-local
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: git://gitops-mirror.argocd.svc.cluster.local/recadia.git
+    targetRevision: main
+    path: gitops/envs/local/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

@@ -145,5 +145,16 @@ docs-build: $(DOCS_VENV)/bin/mkdocs ## Strict docs build (fails on broken links)
 clean: ## Remove build output and local evidence
 	@rm -rf bin .evidence
 
+# The profile `make up` and `make down` act on: lite (Docker Compose, the default) or full (k3d and
+# Argo CD, docs/operations/local-platform.md).
+PROFILE ?= lite
+$(if $(filter lite full,$(PROFILE)),,$(error PROFILE must be lite or full, not "$(PROFILE)"))
+
+.PHONY: up down
+
+up: up-$(PROFILE) ## Start a profile and wait until everything is healthy: make up [PROFILE=lite|full]
+down: down-$(PROFILE) ## Stop a profile (lite keeps its data; full deletes its cluster): make down [PROFILE=lite|full]
+
 include platform/lite/lite.mk
 include platform/k8s/k8s.mk
+include platform/full/full.mk

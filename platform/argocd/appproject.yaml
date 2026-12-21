@@ -1,0 +1,12 @@
+# The "core" install has no API server, which is what creates the `default` project in a full install:
+# create it here, as permissive as that one is (everything on this laptop city is ours).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+spec:
+  sourceRepos: ["*"]
+  destinations:
+    - {namespace: "*", server: "*"}
+  clusterResourceWhitelist:
+    - {group: "*", kind: "*"}

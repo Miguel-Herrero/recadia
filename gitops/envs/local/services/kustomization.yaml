@@ -1,0 +1,51 @@
+# Services of the "local" environment: the shared base, the images this environment runs, and the
+# schema migrations that run before them.
+#
+# Images: `make up PROFILE=full` builds recadia-<service>:full from the checkout and loads it into
+# the cluster; changing newTag here (through git) is how a service is released.
+#
+# Migrations: for each services/<s>/migrations, a ConfigMap with its files and a Job, both Argo CD
+# PreSync hooks. Argo CD runs them to completion before it touches any Deployment, so a service is
+# never rolled out against an older schema than the one in the same revision of this repository.
+# scripts/full/check.sh fails when a migration directory or a file in it is missing here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: recadia
+resources:
+  - ../../../../platform/k8s/base/services
+  - migrations/orders.yaml
+  - migrations/dispatch.yaml
+images:
+  - {name: ghcr.io/miguel-herrero/recadia/orders, newName: recadia-orders, newTag: full}
+  - {name: ghcr.io/miguel-herrero/recadia/courier-location, newName: recadia-courier-location, newTag: full}
+  - {name: ghcr.io/miguel-herrero/recadia/dispatch, newName: recadia-dispatch, newTag: full}
+  - {name: ghcr.io/miguel-herrero/recadia/city-sim, newName: recadia-city-sim, newTag: full}
+  - {name: ghcr.io/miguel-herrero/recadia/city-view, newName: recadia-city-view, newTag: full}
+patches:
+  # The images are only on the node: never pull them.
+  - target: {kind: Deployment, labelSelector: "app.kubernetes.io/part-of=recadia"}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+configMapGenerator:
+  - name: migrations-orders
+    files:
+      - ../../../../services/orders/migrations/20261220000001_create_orders.sql
+      - ../../../../services/orders/migrations/atlas.sum
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        argocd.argoproj.io/hook: PreSync
+        argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+        argocd.argoproj.io/sync-wave: "-1"
+  - name: migrations-dispatch
+    files:
+      - ../../../../services/dispatch/migrations/20261220000001_create_dispatch.sql
+      - ../../../../services/dispatch/migrations/atlas.sum
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        argocd.argoproj.io/hook: PreSync
+        argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+        argocd.argoproj.io/sync-wave: "-1"

@@ -1,0 +1,10 @@
+# Every service in services/. scripts/env/check-manifests.sh fails when a directory in services/
+# with a Dockerfile is missing here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - orders.yaml
+  - courier-location.yaml
+  - dispatch.yaml
+  - city-sim.yaml
+  - city-view.yaml

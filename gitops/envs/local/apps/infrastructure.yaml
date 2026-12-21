@@ -1,0 +1,19 @@
+# MySQL, the cache and NATS: what the services need.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: infrastructure
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: git://gitops-mirror.argocd.svc.cluster.local/recadia.git
+    targetRevision: main
+    path: gitops/envs/local/infrastructure
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: recadia
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]

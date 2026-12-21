@@ -114,3 +114,20 @@ waits 2 || { echo "  the replayed event never reached the consumer again"; tail 
 seq2=$(log_field "$id" stream_seq 2)
 [ "$seq2" != "$seq1" ]
 echo "  runbook step 2 replayed it: the consumer received $id again as stream_seq $seq2"
+
+# The service label only exists once Prometheus has scraped the metric, so ask the lite Prometheus
+# for the counter with the service's job and the event type. The SDK exports at most every 60 s.
+source scripts/lib/lite-prometheus.sh
+query="consumer_events_given_up_total{job=\"template\",event_type=\"$etype\"}"
+echo "  Prometheus holds $query:"
+found=0
+for _ in $(seq 1 40); do
+  found=$(prom_query "$query" 2>/dev/null || echo 0)
+  [ "${found:-0}" -ge 1 ] && break
+  sleep 5
+done
+if [ "${found:-0}" -lt 1 ]; then
+  echo "  Prometheus has no series for $query"
+  exit 1
+fi
+echo "  found $found series"

@@ -73,15 +73,17 @@ trap cleanup EXIT
 
 # The MySQL image runs a temporary server while it initialises; it can pass the readiness probe
 # before the real server accepts logins. Wait for a root login inside the pod.
+# Connect over TCP, as the readiness probe does: the image's socket is not the client's default.
 logged_in=0
+login_err=""
 for _ in $(seq 1 60); do
-  if k -n "$ns" exec deploy/mysql -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1"' >/dev/null 2>&1; then
+  if login_err="$(k -n "$ns" exec deploy/mysql -- sh -c 'mysql -h127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1"' 2>&1)"; then
     logged_in=1
     break
   fi
   sleep 2
 done
-[[ $logged_in -eq 1 ]] || fail "mysql did not accept a root login within 2 minutes"
+[[ $logged_in -eq 1 ]] || fail "mysql did not accept a root login within 2 minutes; last client error: ${login_err//"$MYSQL_ROOT_PASSWORD"/***}"
 
 k -n "$ns" port-forward svc/mysql "$pf_port:3306" >"$pf_log" 2>&1 &
 pf_pid=$!
@@ -102,7 +104,7 @@ for dir in "$root"/services/*/migrations; do
   if [[ -f "$dir/lite-database" ]]; then
     db="$(tr -d '[:space:]' <"$dir/lite-database")"
     [[ "$db" =~ ^[a-z][a-z0-9_]*$ ]] || { echo "env-up: $dir/lite-database must hold a database name" >&2; exit 1; }
-    k -n "$ns" exec deploy/mysql -- sh -c "mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -e 'CREATE DATABASE IF NOT EXISTS \`$db\`'" \
+    k -n "$ns" exec deploy/mysql -- sh -c "mysql -h127.0.0.1 -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -e 'CREATE DATABASE IF NOT EXISTS \`$db\`'" \
       || fail "could not create database $db"
   fi
   applied=0

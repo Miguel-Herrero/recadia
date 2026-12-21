@@ -4,7 +4,7 @@ set -euo pipefail
 cluster="${ENV_CLUSTER:-recadia-env}"
 ns=recadia
 port="${K8S_MCP_PORT_EVIDENCE:-18101}"
-client=scripts/lib/obs_mcp.py   # a generic MCP client (streamable HTTP), despite its name
+client=scripts/lib/mcp_client.py
 url="http://127.0.0.1:$port/mcp"
 k() { kubectl --context "kind-$cluster" -n "$ns" "$@"; }
 pf_pid=""

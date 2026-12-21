@@ -253,6 +253,58 @@ func TestFreeTextInTheIdentityOrTheOperationNameIsNotRecorded(t *testing.T) {
 	}
 }
 
+func TestOperationNameShapeInTheAuditLog(t *testing.T) {
+	for name, want := range map[string]string{
+		"run_sql":                 "run_sql",
+		"run_sql2":                domain.Invalid,
+		"joe_555":                 domain.Invalid,
+		"call me":                 domain.Invalid,
+		"Run_sql":                 domain.Invalid,
+		strings.Repeat("a", 40):   strings.Repeat("a", 40),
+		strings.Repeat("a", 41):   domain.Invalid,
+		domain.GetOrder:           domain.GetOrder,
+		domain.ListOrdersInState:  domain.ListOrdersInState,
+		domain.GetDispatchHistory: domain.GetDispatchHistory,
+	} {
+		r := newRig(t, domain.DefaultCatalog())
+		_, _ = r.gw.Call(context.Background(), req(name, nil))
+		if got := r.audit.Entries()[0].Operation; got != want {
+			t.Errorf("operation %q recorded as %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestArgumentValuesInTheAuditLogHaveTheShapeTheOperationAccepts(t *testing.T) {
+	r := newRig(t, domain.DefaultCatalog())
+	calls := []domain.Request{
+		req(domain.GetOrder, map[string]any{"order_id": "o-1"}),
+		req(domain.GetOrder, map[string]any{"order_id": "call me on 555-0100"}),
+		req(domain.ListOrdersInState, map[string]any{"state": "accepted", "older_than": "10m", "limit": 5.0}),
+		req(domain.ListOrdersInState, map[string]any{"state": "call 555-0100", "older_than": "soon"}),
+		req(domain.GetOrder, map[string]any{"order_id": "o-1", "note 555": "x"}),
+		req("run_sql", map[string]any{"q": "select 555-0100"}),
+	}
+	for _, c := range calls {
+		_, _ = r.gw.Call(context.Background(), c)
+	}
+	want := []string{
+		`{"order_id":"o-1"}`,
+		`{"order_id":"(invalid)"}`,
+		`{"limit":5,"older_than":"10m","state":"accepted"}`,
+		`{"older_than":"(invalid)","state":"(invalid)"}`,
+		`{"(invalid)":"(invalid)","order_id":"o-1"}`,
+		`{"q":"(invalid)"}`,
+	}
+	for i, e := range r.audit.Entries() {
+		if e.Arguments != want[i] {
+			t.Errorf("call %d arguments = %s, want %s", i, e.Arguments, want[i])
+		}
+		if strings.Contains(e.Arguments, "555") {
+			t.Errorf("free text reached the audit entry: %s", e.Arguments)
+		}
+	}
+}
+
 func TestAuditKeepsAtMostWhatItsColumnsHold(t *testing.T) {
 	r := newRig(t, domain.DefaultCatalog())
 	long := strings.Repeat("é", 5000)

@@ -18,8 +18,11 @@ type Request struct {
 }
 
 var (
-	callerRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{1,63}$`)
-	operationRE = regexp.MustCompile(`^[a-z][a-z0-9_]{1,63}$`)
+	callerRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{1,63}$`)
+	// operationRE is the shape of an operation name, and of an argument name: lower-case letters
+	// and underscores, no digits, at most 40 characters. A digit could carry a phone number.
+	operationRE = regexp.MustCompile(`^[a-z][a-z_]{1,39}$`)
+	argNameRE   = regexp.MustCompile(`^[a-z][a-z_]{0,39}$`)
 	purposeRE   = regexp.MustCompile(`^(issue:[0-9]{1,9}|alert:[A-Za-z][A-Za-z0-9_]{1,99})$`)
 )
 
@@ -55,6 +58,36 @@ func (r Request) RecordablePurpose() string { return recordable(r.Purpose, purpo
 // with underscores), even when it is not in the catalog: a record that someone asked for "run_sql"
 // is what the audit log is for. A name of any other shape is free text and becomes Invalid.
 func (r Request) RecordableOperation() string { return recordable(r.Operation, operationRE) }
+
+// RecordableArguments returns the arguments as the audit log may keep them. A value is kept only
+// when it has the shape its operation accepts for that argument (an order id, a state of the enum,
+// a duration…); any other value, and every value of an operation or argument that does not exist,
+// becomes Invalid. An argument name must be lower-case letters and underscores (40 at most), else it is recorded as Invalid.
+// So the log shows what was asked for but cannot be used to store free text.
+func (r Request) RecordableArguments(c Catalog) map[string]any {
+	op, known := c.Find(r.Operation)
+	out := make(map[string]any, len(r.Arguments))
+	for name, v := range r.Arguments {
+		key := name
+		if !argNameRE.MatchString(name) {
+			key = Invalid
+		}
+		out[key] = Invalid
+		if !known {
+			continue
+		}
+		for _, p := range op.Params {
+			if p.Name != name {
+				continue
+			}
+			var a Args
+			if a.set(p, v, op.MaxRows) == nil {
+				out[key] = v
+			}
+		}
+	}
+	return out
+}
 
 func recordable(s string, re *regexp.Regexp) string {
 	if s == "" || re.MatchString(s) {

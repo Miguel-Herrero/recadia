@@ -121,11 +121,29 @@ $audit"
 expect "$caller" "$purpose" get_order "{\"order_id\":\"$id\"}" ok "$rows_ok"
 expect "" "$purpose" get_order "{\"order_id\":\"$id\"}" refused 0
 expect "$caller" "" get_order "{\"order_id\":\"$id\"}" refused 0
-expect "$caller" "$purpose" run_sql '{"q":"select 1"}' unknown_operation 0
+expect "$caller" "$purpose" run_sql '{"q":"(invalid)"}' unknown_operation 0
 expect "$caller" "$purpose" get_order '{"order_id":"no-such-order"}' not_found 0
 expect "$caller" "$purpose" get_dispatch_history "{\"order_id\":\"$seeded\"}" ok 3
 echo "  each row has who, why, what, with which arguments, how it ended and how many rows"
 echo "  (the answered call returned $rows_ok rows and the row says $rows_ok)"
+echo "  a name that looks like a name is kept even when unknown (run_sql above); arguments of an unknown operation are not"
+
+echo "  the audit log is not a place to store free text: a value of the wrong shape, and a name of the wrong shape, are '(invalid)':"
+ops_call "$OPS_BASE" get_order "$caller" "$purpose" '{"order_id":"call me on 555-0100"}' >/dev/null
+ops_call "$OPS_BASE" run_sql2 "$caller" "$purpose" '{"q":"x"}' >/dev/null
+ops_call "$OPS_BASE" list_orders_in_state_longer_than "$caller" "$purpose" '{"state":"call 555-0100","older_than":"soon"}' >/dev/null
+ops_call "$OPS_BASE" get_order "$caller" "$purpose" '{"order_id":"'"$id"'","note 555-0100":"x"}' >/dev/null
+shape=$(mysql_root_q "SELECT operation, arguments, outcome FROM recadia_ops.audit_log WHERE caller = '$caller' ORDER BY id DESC LIMIT 4" | sort)
+want_row() {
+  grep -qxF -- "$(printf '%s\t%s\t%s' "$@")" <<<"$shape" || fail "no audit row: $*
+$shape"
+}
+want_row get_order '{"order_id":"(invalid)"}' invalid_arguments
+want_row '(invalid)' '{"q":"(invalid)"}' unknown_operation
+want_row list_orders_in_state_longer_than '{"older_than":"(invalid)","state":"(invalid)"}' invalid_arguments
+want_row get_order "{\"(invalid)\":\"(invalid)\",\"order_id\":\"$id\"}" invalid_arguments
+! grep -qF -- "555-0100" <<<"$shape" || fail "free text reached the audit log through an argument or a name"
+echo "  four calls with free text in a value, an operation name, two values and an argument name: none of it recorded"
 
 echo
 echo "7) nothing in clear in the audit log or in the gateway's own logs:"

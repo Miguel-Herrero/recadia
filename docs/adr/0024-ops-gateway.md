@@ -34,8 +34,8 @@ profiles, that offers a short catalog of read-only operations.
   is refused (HTTP 403, an MCP tool error). Over MCP they are tool arguments, because a client
   connects once and the issue changes.
 - **Audit.** Every call, answered or refused, is a row in `audit_log` (own database `recadia_ops`):
-  time, caller, purpose, operation, the arguments as sent (cut to 1000 bytes), outcome and number of
-  rows. The write happens before the answer leaves; if it fails the call is **not answered**
+  time, caller, purpose, operation, the arguments (only values of the shape the operation accepts,
+  see Consequences; cut to 1000 bytes), outcome and number of rows. The write happens before the answer leaves; if it fails the call is **not answered**
   (HTTP 503) and `ops_gateway_audit_failures_total` counts it. The gateway's account can only
   `INSERT`. Requests that never become a call, because the browser headers or content type are wrong,
   are not recorded.
@@ -74,9 +74,19 @@ profiles, that offers a short catalog of read-only operations.
 - **The pseudonyms are only as secret as the key.** The lite key is in `.env.example`; anyone who has
   it can recompute a pseudonym for a reference they already know. That is the point of the lite
   profile and not a property to rely on elsewhere.
-- **The arguments of a refused call are stored as sent** (cut). A caller that puts personal data in
-  an argument puts it in the audit log. Valid arguments cannot carry any: order ids, states,
-  durations and city names have fixed shapes.
+- **The audit log is not a place to store free text.** What it keeps of a call is limited to shapes:
+  - *Caller and purpose* keep their fixed shapes, else `(invalid)`.
+  - *Operation name:* an unknown name is recorded, so an attempt such as `run_sql` stays visible, but
+    only if it is lower-case letters and underscores, at most 40 characters, with no digits. Any
+    other name (`run_sql2`, a sentence, a phone number) is recorded as `(invalid)`.
+  - *Argument values:* a value is recorded only if it has the shape its operation accepts for that
+    argument (an order id, a state of the enum, a duration, a city, a count). Anything else is
+    `(invalid)`, and such a call is refused anyway. Every value of an unknown operation, or of an
+    argument the operation does not have, is `(invalid)`; an argument name must have the operation-name
+    shape too, else it is recorded as `(invalid)`.
+  - So the log shows what was asked for, and nothing a caller chose freely beyond a short lower-case
+    word. That word is the one residual channel; the rule above bounds it to 40 characters without
+    digits. `m4-ops-gateway-masking` step 6 checks it.
 - **No alert on audit failures yet.** The counter exists; an alert needs a runbook and a threshold
   from real use. `ServiceDown` covers the gateway being gone.
 - The builder's contract does not list the gateway: connecting an agent is a change to its contract,

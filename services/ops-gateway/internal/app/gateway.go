@@ -74,7 +74,7 @@ func (g *Gateway) Call(ctx context.Context, req domain.Request) (domain.Result, 
 		Caller:    req.RecordableCaller(),
 		Purpose:   req.RecordablePurpose(),
 		Operation: req.RecordableOperation(),
-		Arguments: encodeArguments(req.Arguments),
+		Arguments: encodeArguments(req.RecordableArguments(g.catalog)),
 	}
 	res, err := g.run(ctx, req, &entry)
 	took := g.now().Sub(start)

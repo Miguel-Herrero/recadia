@@ -14,7 +14,7 @@ case "$1 $2" in
   "pr list") echo "${GH_STUB_OPEN_PR:-}" ;;
   "pr view")
     jq -n --arg head "$GH_STUB_PR_HEAD" --argjson n "$3" '{number: $n, state: "OPEN", headRefName: $head,
-      url: "https://example.invalid/pull/\($n)", body: "## What and why\nFirst version.",
+      url: "https://example.invalid/pull/\($n)", body: ($ENV.GH_STUB_PR_BODY // "## What and why\nFirst version."),
       baseRefName: "main", closingIssuesReferences: [{number: ($ENV.GH_STUB_PR_ISSUE // "105" | tonumber)}],
       comments: [{author: {login: "reviewer"}, body: "Please also cover the empty case."},
                  {author: {login: "runner"}, body: "**Agent run** `x`"}]}' ;;

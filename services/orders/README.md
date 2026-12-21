@@ -67,6 +67,13 @@ go run ./cmd/orders
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | Setting it (or `OTEL_EXPORT=true`) enables export |
 | `LOG_LEVEL`, `VERSION` | `info`, `dev` | |
 
+## Canary releases and the test fault
+
+In the full profile `orders` is released as a canary ([ADR 0022](../../docs/adr/0022-canary-releases-with-argo-rollouts.md)).
+To prove the rollback there is a **test image** built with `--build-arg GO_TAGS=faultinject`: it fails
+30% of placing and reading orders with a 500 (`FAULT_ERROR_RATE`, 0 to 1, changes the share). Without
+that build tag the code is not compiled in, and the variable does nothing. Never reference it in a manifest.
+
 ## Tests
 
 `go test -short ./...` runs everything that needs no infrastructure. Without `-short`, adapter

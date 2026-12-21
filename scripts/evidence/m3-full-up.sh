@@ -45,8 +45,12 @@ kubectl --context "$ctx" -n argocd get applications -o jsonpath='{range .items[*
 for dir in services/*/; do
   [[ -f "$dir/Dockerfile" ]] || continue
   s=$(basename "$dir")
-  ready=$(k get deployment "$s" -o jsonpath='{.status.readyReplicas}')
-  want=$(k get deployment "$s" -o jsonpath='{.spec.replicas}')
+  # A service released as a canary (ADR 0022) runs its pods under a Rollout; its Deployment is kept at 0.
+  kind=deployment
+  if k get rollout "$s" >/dev/null 2>&1; then kind=rollout; fi
+  ready=$(k get "$kind" "$s" -o jsonpath='{.status.readyReplicas}')
+  want=$(k get "$kind" "$s" -o jsonpath='{.spec.replicas}')
+  [[ "$want" -ge 1 ]] || { echo "  $s wants $want replicas"; exit 1; }
   printf '  %-17s %s/%s ready\n' "$s" "${ready:-0}" "$want"
   [[ "${ready:-0}" -eq "$want" ]] || exit 1
 done

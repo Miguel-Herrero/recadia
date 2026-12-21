@@ -36,28 +36,31 @@ make --no-print-directory up PROFILE=full >/dev/null
 echo "  ready"
 
 echo
-echo "2) a commit to gitops/ changes the image of orders, and the cluster follows:"
-before=$(k get deployment orders -o jsonpath='{.spec.template.spec.containers[0].image}')
-echo "  orders runs $before"
+# courier-location, not orders: orders is released as a canary since ADR 0022, which takes minutes
+# and needs traffic (m3-canary-promotes proves that). This is about Argo CD alone.
+svc=courier-location
+echo "2) a commit to gitops/ changes the image of $svc, and the cluster follows:"
+before=$(k get deployment "$svc" -o jsonpath='{.spec.template.spec.containers[0].image}')
+echo "  $svc runs $before"
 # The same image under another tag, on the node: a release is a change of tag in git.
-docker tag recadia-orders:full recadia-orders:sync-check
-make --no-print-directory full-load IMAGE=recadia-orders:sync-check >/dev/null
+docker tag "recadia-$svc:full" "recadia-$svc:sync-check"
+make --no-print-directory full-load IMAGE="recadia-$svc:sync-check" >/dev/null
 kubectl --context "$ctx" -n argocd port-forward svc/gitops-mirror "$port:9418" >/dev/null 2>&1 &
 pf_pid=$!
 for _ in $(seq 1 30); do git ls-remote "git://127.0.0.1:$port/recadia.git" >/dev/null 2>&1 && break; sleep 1; done
 git clone -q "git://127.0.0.1:$port/recadia.git" "$work/repo"
 f=gitops/envs/local/services/kustomization.yaml
-sed -i.bak '/recadia\/orders,/s/newTag: full/newTag: sync-check/' "$work/repo/$f"
+sed -i.bak "/recadia\/$svc,/s/newTag: full/newTag: sync-check/" "$work/repo/$f"
 rm "$work/repo/$f.bak"
 git -C "$work/repo" diff --stat
-git -C "$work/repo" -c user.name=evidence -c user.email=evidence@example.invalid commit -q -am "chore: release orders as sync-check"
+git -C "$work/repo" -c user.name=evidence -c user.email=evidence@example.invalid commit -q -am "chore: release $svc as sync-check"
 git -C "$work/repo" push -q "git://127.0.0.1:$port/recadia.git" HEAD:refs/heads/main
 kill "$pf_pid"; pf_pid=""
-orders_image() { [[ "$(k get deployment orders -o jsonpath='{.spec.template.spec.containers[0].image}')" == recadia-orders:sync-check ]]; }
-wait_for 300 "Argo CD rolled orders out with recadia-orders:sync-check" orders_image
-rolled() { k rollout status deployment/orders --timeout=5s >/dev/null 2>&1; }
-wait_for 120 "orders is ready on the new image" rolled
-managers=$(k get deployment orders -o jsonpath='{.metadata.managedFields[*].manager}')
+svc_image() { [[ "$(k get deployment "$svc" -o jsonpath='{.spec.template.spec.containers[0].image}')" == "recadia-$svc:sync-check" ]]; }
+wait_for 300 "Argo CD rolled $svc out with recadia-$svc:sync-check" svc_image
+rolled() { k rollout status "deployment/$svc" --timeout=5s >/dev/null 2>&1; }
+wait_for 120 "$svc is ready on the new image" rolled
+managers=$(k get deployment "$svc" -o jsonpath='{.metadata.managedFields[*].manager}')
 echo "  field managers of the Deployment: $managers"
 ! grep -q kubectl <<<"$managers" || { echo "  something other than Argo CD wrote the Deployment"; exit 1; }
 

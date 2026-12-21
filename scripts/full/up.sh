@@ -2,7 +2,8 @@
 # Brings up the full profile: a k3d cluster where Argo CD deploys Recadia from gitops/ (ADR 0021).
 #   1. the cluster (k3s, no ingress controller, no load balancer);
 #   2. one image per service in services/, built from this checkout and loaded into the node;
-#   3. Argo CD (platform/argocd) and the git remote inside the cluster;
+#   3. Argo CD (platform/argocd) and the git remote inside the cluster, and Argo Rollouts
+#      (platform/rollouts), the canary releases' controller (ADR 0022);
 #   4. HEAD of this checkout pushed to that remote: what is committed is what is deployed;
 #   5. the root application (gitops/bootstrap/local.yaml), the only thing applied by hand;
 #   6. waits until every Argo CD application is synced and healthy.
@@ -70,12 +71,31 @@ for dir in "$root"/services/*/; do
 done
 "$k3d" image import --cluster "$cluster" "${images[@]}"
 
+# wait_crds <seconds> <crd>...: poll until each CRD reports Established=True. `kubectl wait` fails at
+# once when the CRD exists but its status is not written yet, so it cannot be used right after an apply.
+wait_crds() {
+  local deadline=$((SECONDS + $1)) crd status
+  shift
+  for crd in "$@"; do
+    while :; do
+      status="$(k get "crd/$crd" -o jsonpath='{.status.conditions[?(@.type=="Established")].status}' 2>/dev/null || true)"
+      [[ "$status" == "True" ]] && break
+      if ((SECONDS >= deadline)); then
+        echo "full-up: crd/$crd is not Established after the deadline; status of the CRDs:" >&2
+        k get crd "$@" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.conditions}{"\n"}{end}' >&2 || true
+        exit 1
+      fi
+      sleep 2
+    done
+  done
+}
+
 echo "full-up: Argo CD and the git remote of the environment"
 k create namespace argocd --dry-run=client -o yaml | k apply -f - >/dev/null
 # Server-side: some Argo CD custom resource definitions are too big for a client-side apply.
 # The first pass can fail on the AppProject, which needs the custom resource definitions it creates.
 k apply --server-side --force-conflicts -k "$root/platform/argocd" >/dev/null 2>&1 || true
-k wait --for=condition=Established --timeout=120s crd/applications.argoproj.io crd/appprojects.argoproj.io >/dev/null
+wait_crds 120 applications.argoproj.io appprojects.argoproj.io
 k apply --server-side --force-conflicts -k "$root/platform/argocd" >/dev/null
 # The controller refuses to sync without server.secretkey in argocd-secret, which the API server
 # writes in a full install and the core install lacks. Random per cluster, kept out of git.
@@ -88,6 +108,12 @@ for d in $(k -n argocd get deployment -o name); do
   k -n argocd rollout status "$d" --timeout=300s
 done
 k -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+
+echo "full-up: Argo Rollouts (platform/rollouts): the canary releases of gitops/ need its custom resources"
+k create namespace argo-rollouts --dry-run=client -o yaml | k apply -f - >/dev/null
+k apply --server-side --force-conflicts -k "$root/platform/rollouts" >/dev/null
+wait_crds 120 rollouts.argoproj.io analysisruns.argoproj.io analysistemplates.argoproj.io
+k -n argo-rollouts rollout status deployment/argo-rollouts --timeout=300s
 
 echo "full-up: HEAD of this checkout pushed to the git remote inside the cluster"
 if [[ -n "$(git -C "$root" status --porcelain -- gitops platform/k8s platform/argocd services 2>/dev/null)" ]]; then

@@ -20,5 +20,6 @@
 | [0016](0016-city-sim-service.md) | City-sim: a seeded plan of customers, shops and couriers, played against the real APIs | Accepted |
 | [0017](0017-city-view-service.md) | City-view: the city on a map, live, from the events alone and no database | Accepted |
 | [0018](0018-observability-mcp.md) | Grafana's MCP server, read-only, for agents to see metrics, logs and traces | Accepted |
+| [0019](0019-pr-environment-on-kind-with-kustomize.md) | Pull request environment: kind in the job, plain Kustomize base and overlay | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

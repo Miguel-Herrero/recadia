@@ -146,3 +146,4 @@ clean: ## Remove build output and local evidence
 	@rm -rf bin .evidence
 
 include platform/lite/lite.mk
+include platform/k8s/k8s.mk

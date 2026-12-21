@@ -9,7 +9,8 @@ speed="${3:-0}"
 [[ "$scenario" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || { echo "usage: scripts/sim.sh <scenario> [seed [speed]]" >&2; exit 2; }
 [[ "$seed" =~ ^[0-9]+$ && "$speed" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "seed is a whole number and speed a number" >&2; exit 2; }
 set -a; source "${ENV_FILE:-.env.example}"; set +a
-url="http://127.0.0.1:${CITY_SIM_HTTP_PORT:-8083}"
+# SIM_URL points it at another city-sim, such as the one of the pull request environment.
+url="${SIM_URL:-http://127.0.0.1:${CITY_SIM_HTTP_PORT:-8083}}"
 
 field() { python3 -c 'import json,sys; v=json.load(sys.stdin).get(sys.argv[1], ""); print(v if not isinstance(v, list) else "\n".join(v))' "$1"; }
 

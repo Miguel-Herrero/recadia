@@ -5,6 +5,7 @@ make agent ISSUE=<n>                 # the builder, on Claude Code, with its def
 make agent ISSUE=<n> MODEL=<id>      # another model for this run
 make agent ISSUE=<n> RUNNER=<name>   # another harness (agents/runners/<name>.sh)
 make agent ISSUE=<n> PR=<n>          # continue the agent's own open PR for that issue
+make agent ISSUE=<n> BASE=<branch>   # start from an unmerged branch the issue depends on
 ```
 
 After a batch of runs, `make docker-clean` gives back the disk their builds took
@@ -15,6 +16,11 @@ description, the logs of the checks that failed on the last commit and the revie
 all marked as data. The runner pushes to the same branch and replaces the description; it
 refuses a pull request that is not the agent's own for that issue. This is how a `built-by:flow`
 pull request stays flow when CI or a reviewer finds something.
+
+With `BASE`, a new run starts from that branch instead of `main` and its pull request targets it.
+Use it when the issue depends on another one whose pull request is still open, so the two can be
+reviewed as a stack. When the base is merged its branch is deleted and GitHub retargets the
+stacked pull request to `main`.
 
 The agent gets the issue, the repository and its own instructions, and nothing from the
 conversation in which the issue was planned. That is what makes a `built-by:flow` result mean

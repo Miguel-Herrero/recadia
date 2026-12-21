@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Runs an agent on one issue: make agent ISSUE=<n> [PR=<n>] [AGENT=builder] [RUNNER=claude-code] [MODEL=<id>]
+# Runs an agent on one issue: make agent ISSUE=<n> [PR=<n>] [BASE=<branch>] [AGENT=builder] [RUNNER=claude-code] [MODEL=<id>]
 # With PR, the agent continues its own open pull request for that issue: it gets
 # the failing checks and the reviewers' comments, and its commits go on top.
+# With BASE, a new run starts from that branch instead of main and its pull
+# request targets it, so it can stack on an issue it depends on that is not
+# merged yet. GitHub retargets it to main when the base is merged.
 #
 # The agent works in a fresh worktree, with no GitHub credential and no way to
 # push. This script, not the agent, pushes the branch, opens the draft pull
@@ -16,6 +19,9 @@ issue="${1:?usage: run.sh <issue number>}"
 [[ "$issue" =~ ^[0-9]+$ ]] || { echo "issue must be a number, not $issue" >&2; exit 2; }
 pr="${PR:-}"
 [[ -z "$pr" || "$pr" =~ ^[0-9]+$ ]] || { echo "PR must be a number, not $pr" >&2; exit 2; }
+base_branch="${BASE:-main}"
+[[ -z "$pr" || -z "${BASE:-}" ]] || { echo "BASE is only for a new run: with PR the run continues that branch" >&2; exit 2; }
+git check-ref-format --branch "$base_branch" >/dev/null 2>&1 || { echo "BASE is not a branch name: $base_branch" >&2; exit 2; }
 root="$(git rev-parse --show-toplevel)"
 agent="${AGENT:-builder}"
 runner="${RUNNER:-claude-code}"
@@ -91,7 +97,7 @@ pr_context() {
   jq -r '[.comments[] | select(.body | startswith("**Agent run**") | not) | "- \(.author.login): \(.body)"] | if length == 0 then "None." else join("\n") end' <<<"$pr_json"
 }
 
-# 3. A fresh worktree from the latest main, never the caller's checkout.
+# 3. A fresh worktree from the latest main (or BASE), never the caller's checkout.
 run_id="$(date -u +%Y%m%dT%H%M%SZ)"
 run_dir="$root/.agent-runs/$run_id-$agent-issue-$issue"
 worktree="$root/.worktrees/$agent-issue-$issue-$run_id"
@@ -99,8 +105,8 @@ branch="agent/$agent/issue-$issue-$(tr '[:upper:]' '[:lower:]' <<<"$run_id")"
 mkdir -p "$run_dir" "$run_dir/no-gh-config"
 if [[ -z "$pr" ]]; then
   push_to="$branch"
-  git -C "$root" fetch --quiet "$remote" main
-  base="$(git -C "$root" rev-parse "$remote/main")"
+  git -C "$root" fetch --quiet "$remote" "+refs/heads/$base_branch:refs/remotes/$remote/$base_branch"
+  base="$(git -C "$root" rev-parse "$remote/$base_branch")"
 else
   push_to="$head"
   git -C "$root" fetch --quiet "$remote" "+refs/heads/$head:refs/remotes/$remote/$head"
@@ -178,7 +184,7 @@ if [[ "$outcome" == pr ]]; then
   } >"$body"
   git -C "$worktree" push --quiet "$remote" "HEAD:refs/heads/$push_to"
   if [[ -z "$pr" ]]; then
-    pr_url="$(gh pr create --draft --base main --head "$push_to" --title "$title" --body-file "$body")"
+    pr_url="$(gh pr create --draft --base "$base_branch" --head "$push_to" --title "$title" --body-file "$body")"
     log "opened $pr_url"
   else
     pr_url="$(jq -r .url <<<"$pr_json")"

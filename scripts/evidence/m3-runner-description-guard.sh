@@ -44,3 +44,10 @@ sleep 1
 continued 110 "$current"$'\n- `make evidence AC=fixture-two`: PASS'
 grep -q 'drops evidence the current description names: `make evidence AC=fixture-one`' "$GH_STUB_DIR/pr-comments-all.md" || fail "the comment does not name the missing evidence"
 echo "  ok: commits pushed, description untouched: $(head -1 "$GH_STUB_DIR/pr-comments-all.md")"
+
+echo
+echo "4) a continued run that names only a longer id, AC=fixture-one-extra, for AC=fixture-one (fixture issue 113):"
+sleep 1
+continued 113 "$current"
+grep -q 'drops evidence the current description names: `make evidence AC=fixture-one`' "$GH_STUB_DIR/pr-comments-all.md" || fail "a longer id counted as naming the shorter one"
+echo "  ok: the match is exact, description untouched: $(head -1 "$GH_STUB_DIR/pr-comments-all.md")"

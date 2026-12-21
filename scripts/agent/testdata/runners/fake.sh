@@ -31,12 +31,14 @@ case "$mode" in
       echo first >first.txt && git add first.txt && git commit --quiet -m "feat: first version"
       final=$'## What and why\nFirst version.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS\n\n## Post-deploy prediction\nNo runtime change.\n\n## Risk\nLow.'
     fi ;;
-  guard-chat | guard-drop-evidence)
+  guard-chat | guard-drop-evidence | guard-prefix)
     # A continued run whose final message must never replace the description.
     if grep -q '^# Continue your pull request' "$PROMPT_FILE"; then
       echo fixed >fix.txt && git add fix.txt && git commit --quiet -m "fix: cover the empty case"
       if [[ "$mode" == guard-chat ]]; then
         final=$'Thanks, I fixed the empty case and pushed it.'
+      elif [[ "$mode" == guard-prefix ]]; then
+        final=$'## What and why\nOnly the latest fix.\n\n## How it was verified\n- `make evidence AC=fixture-one-extra`: PASS\n\n## Post-deploy prediction\nNo runtime change.\n\n## Risk\nLow.'
       else
         final=$'## What and why\nOnly the latest fix.\n\n## How it was verified\n- `make evidence AC=fixture-two`: PASS\n\n## Post-deploy prediction\nNo runtime change.\n\n## Risk\nLow.'
       fi

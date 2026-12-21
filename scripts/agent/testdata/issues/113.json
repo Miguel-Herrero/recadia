@@ -1,0 +1,7 @@
+{
+  "number": 113,
+  "title": "Fixture issue 113 (a continued run that names only a longer id)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/113",
+  "body": "### In plain words\nA fixture whose continued run names an evidence whose id merely starts with one the description names.\n\nfake-mode: guard-prefix\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n"
+}

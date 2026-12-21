@@ -167,7 +167,7 @@ else
   [[ -z "$incomplete" ]] || incomplete="the final message is not a complete description (missing: $incomplete)"
   if [[ -z "$incomplete" && -n "$pr" ]]; then
     lost="$(jq -r '.body // ""' <<<"$pr_json" | { grep -oE 'make evidence AC=[a-z0-9-]+' || true; } | sort -u |
-      while read -r line; do grep -qF "$line" <<<"$final" || echo "\`$line\`"; done | paste -sd, - | sed 's/,/, /g')"
+      while read -r line; do grep -qE "$line([^a-z0-9-]|\$)" <<<"$final" || echo "\`$line\`"; done | paste -sd, - | sed 's/,/, /g')"
     [[ -z "$lost" ]] || incomplete="the final message drops evidence the current description names: $lost"
   fi
   if [[ -n "$incomplete" ]]; then

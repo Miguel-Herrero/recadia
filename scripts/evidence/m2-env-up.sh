@@ -60,7 +60,7 @@ echo "  pods running images built from this checkout: $images"
 
 echo
 echo "5) migrated: every service's tables exist:"
-tables=$(k exec deploy/mysql -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema IN (\"recadia\",\"recadia_dispatch\") AND table_name IN (\"orders\",\"outbox\")" 2>/dev/null')
+tables=$(k exec deploy/mysql -- sh -c 'mysql -h127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema IN (\"recadia\",\"recadia_dispatch\") AND table_name IN (\"orders\",\"outbox\")"')
 echo "$tables" | sed 's/^/  /'
 grep -qE '^recadia[[:space:]]+orders$' <<<"$tables"
 grep -qE '^recadia_dispatch[[:space:]]+outbox$' <<<"$tables"

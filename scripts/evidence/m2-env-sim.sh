@@ -47,7 +47,7 @@ echo
 echo "4) the orders service agrees, from its own database:"
 run=$(json run <<<"$summary")
 rows=$(kubectl --context "kind-$cluster" -n "$ns" exec deploy/mysql -- sh -c \
-  "mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" recadia -N -e \"SELECT state, COUNT(*) FROM orders WHERE idempotency_key LIKE '${run}-%' GROUP BY state\" 2>/dev/null")
+  "mysql -h127.0.0.1 -uroot -p\"\$MYSQL_ROOT_PASSWORD\" recadia -N -e \"SELECT state, COUNT(*) FROM orders WHERE idempotency_key LIKE '${run}-%' GROUP BY state\"")
 echo "$rows" | sed 's/^/  /'
 [[ "$(awk '$1 == "delivered" {print $2}' <<<"$rows")" == "$placed" ]] || { echo "  not every order is delivered in the orders database"; exit 1; }
 

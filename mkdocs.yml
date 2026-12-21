@@ -63,10 +63,12 @@ nav:
           - 0016 City-sim service: adr/0016-city-sim-service.md
           - 0017 City-view service: adr/0017-city-view-service.md
           - 0018 Observability MCP: adr/0018-observability-mcp.md
+          - 0019 Pull request environment: adr/0019-pr-environment-on-kind-with-kustomize.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Maintainer token: operations/maintainer-token.md
       - Local platform: operations/local-platform.md
+      - Pull request environment: operations/pr-environment.md
       - Container images: operations/container-images.md
   - Runbooks:
       - Index: runbooks/index.md

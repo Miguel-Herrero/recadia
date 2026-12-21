@@ -129,6 +129,38 @@ func TestRelayDyingBetweenPublishAndMarkStillAnnouncesOnce(t *testing.T) {
 	}
 }
 
+// Events of one order are published in the order they were saved, even when the
+// second one carries an earlier time (a replica whose clock runs slow) and a
+// smaller id.
+func TestOutboxPublishesInWriteOrder(t *testing.T) {
+	store := newStore(t)
+	ctx := context.Background()
+	o, e := newOrder(t, 400)
+	e.ID = uuid("f", 400) // sorts after the next event's id
+	if _, _, err := store.Create(ctx, "seq-1", o, e); err != nil {
+		t.Fatal(err)
+	}
+	_, err := store.Transition(ctx, o.ID, func(cur domain.Order) (domain.Order, []domain.Event, error) {
+		next, err := cur.Transition(domain.Accepted, "", time.Now())
+		if err != nil {
+			return domain.Order{}, nil, err
+		}
+		ev, err := domain.NewOrderEvent(uuid("0", 400), next)
+		if err != nil {
+			return domain.Order{}, nil, err
+		}
+		ev.OccurredAt = e.OccurredAt.Add(-time.Hour)
+		return next, []domain.Event{ev}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := drain(ctx, t, store)
+	if len(got) != 2 || got[0].ID != e.ID || got[1].ID != uuid("0", 400) {
+		t.Fatalf("published %v, want the placed event first, then the accepted one (write order)", got)
+	}
+}
+
 func TestOldestPendingAge(t *testing.T) {
 	store := newStore(t)
 	ctx := context.Background()

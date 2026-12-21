@@ -24,5 +24,6 @@
 | [0020](0020-kubernetes-mcp.md) | A read-only Kubernetes MCP server in the pull request environment | Accepted |
 | [0021](0021-full-profile-k3d-and-argo-cd.md) | Full profile: k3d, Argo CD core, an environment folder in `gitops/` | Accepted |
 | [0022](0022-canary-releases-with-argo-rollouts.md) | Canary releases: Argo Rollouts, replica-weighted steps, a Prometheus analysis, a build-tag fault | Accepted |
+| [0023](0023-outbox-publish-order.md) | Outbox events are published in the order they were saved, by a sequence column | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

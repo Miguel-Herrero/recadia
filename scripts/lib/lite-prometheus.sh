@@ -22,6 +22,11 @@ prom_query() {
 # run for couriers and make its first-offer times mean nothing. `make reset` starts clean.
 require_quiet_dispatch() {
   local busy
+  # A stack that is not running has nothing in flight (CI brings it up after this check).
+  if ! lite_compose ps --status running --services 2>/dev/null | grep -qx mysql; then
+    echo "  the lite profile is not running: nothing in flight"
+    return 0
+  fi
   busy=$(lite_compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" recadia_dispatch -N \
     -e "SELECT COUNT(*) FROM dispatch_orders WHERE state IN (\"waiting\",\"offered\",\"assigned\")"' 2>/dev/null)
   if [[ "${busy:-x}" != 0 ]]; then

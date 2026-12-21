@@ -37,6 +37,9 @@ healthy and the migrations of every `services/*/migrations` are applied: today `
 (`CITY_SIM_HTTP_PORT`), which idles until a scenario is asked for: `make sim SCENARIO=<name>` plays one
 against the services above and prints its verdict (`evening-smoke` takes about 3 minutes,
 `dinner-peak` about 12; [city-sim](https://github.com/Miguel-Herrero/recadia/tree/main/services/city-sim)).
+Orders left open by earlier runs compete with a new run for couriers and distort its first-offer times,
+so the two sim evidence scripts refuse a running stack where dispatch still holds open orders: run
+`make reset` first. A stack that is not running passes. `make sim` itself does not check.
 Services share the database `recadia` unless one asks for
 its own with a `migrations/lite-database` file (`dispatch` does: its tables would clash with those of
 `orders`).

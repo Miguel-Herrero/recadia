@@ -120,6 +120,14 @@ without switching your current one.
 - `make evidence AC=m3-full-up` plays `evening-smoke` in the cluster; `make evidence AC=m3-gitops-sync`
   changes an image through git and a replica count by hand. `FULL_KEEP=1` keeps the cluster after either.
 - The MySQL password is a Secret made by `make up` from `.env.example`; it is the one thing not in git.
+- `orders` is released as a canary ([ADR 0022](../adr/0022-canary-releases-with-argo-rollouts.md)): 10 pods, a
+  new image goes to 1, then 5, then 10, and each step waits for an analysis of errors and latency against the
+  stable version in the cluster's Prometheus. It takes about 5 minutes and **needs traffic**: an uncalled
+  canary is aborted. Watch it with `kubectl --context k3d-recadia-full -n recadia get rollout orders -w`
+  and `get analysisrun`; after an abort the Rollout's message and the failed run say which measurement failed.
+  `make evidence AC=m3-canary-promotes` and `AC=m3-canary-rollback` (a test image with an injected fault, built
+  with `--build-arg GO_TAGS=faultinject`) prove both outcomes. Another service joins by following the comment
+  in `gitops/envs/local/services/rollouts/orders.yaml`.
 
 ### Memory of the full profile
 
@@ -140,6 +148,8 @@ Plan for **2 GiB of the Docker VM for the cluster itself**, so the 8 GiB `recadi
 fits the full profile with room for image builds; the lite profile must not run next to it (about 1 GiB
 more). The migration Jobs add a few tens of MiB for under a minute. Not measured: linux/amd64, under
 load (`evening-smoke` running) and with the observability stack, which the cluster does not have.
+Since ADR 0022 the cluster also runs Argo Rollouts, a Prometheus, a collector and nine more `orders` pods;
+that is **not yet measured**, so expect more than the table says (budgeted at roughly 0.4 GiB more).
 
 ## Docker on macOS
 

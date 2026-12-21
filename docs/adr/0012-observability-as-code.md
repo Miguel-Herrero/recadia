@@ -30,7 +30,7 @@ and nobody notices until an incident.
   from files only behind feature toggles. The dashboard stays on the classic model until that
   changes.
 - The lite Prometheus loads every file in `platform/alerts/rules/` (`platform/lite/prometheus.yaml`,
-  evaluated every 15 s), and `make up` fails on an invalid rule. Nothing routes alerts yet: that
-  comes with Alertmanager in M4.
+  evaluated every 15 s), and `make up` fails on an invalid rule. Routing came later: the lite
+  profile has an Alertmanager that mails Mailpit (`docs/operations/local-platform.md`).
 - Renovate does not see the promtool and Sloth binaries; updating them means new checksums in
   `scripts/tools/`.

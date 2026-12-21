@@ -25,6 +25,7 @@ git-ignored. Every port is bound to `127.0.0.1`.
 | `s3` | SeaweedFS 4.58 | 8333 | S3-compatible object storage; bucket `recadia` created by `make up` |
 | `lgtm` | grafana/otel-lgtm 0.44 | Grafana 3000, OTLP 4317/4318 | Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector |
 | `mailpit` | Mailpit 1.35 | SMTP 1025, UI 8025 | Catches every email sent locally |
+| `alertmanager` | Alertmanager 0.28 | 9093 | Routes firing alerts to Mailpit and lists them as JSON ([below](#where-a-firing-alert-goes)) |
 | `obs-mcp` | grafana/mcp-grafana 0.14 | 8100 (`/mcp`) | Read-only window on metrics, logs and traces for agents ([how to connect](../playbook/agents.md#reading-metrics-logs-and-traces)) |
 | `log-shipper` | Grafana Alloy 1.12 | none | Sends every container's stdout to Loki; it mounts the Docker socket ([ADR 0018](../adr/0018-observability-mcp.md)) |
 
@@ -61,7 +62,26 @@ alert can be watched at <http://127.0.0.1:3000/alerting/list>. A rule with a syn
 `make up` fail. `make evidence AC=m1-service-down-end-to-end` stops orders and watches `ServiceDown`
 fire (about 3 minutes) and resolve. `platform/lite/prometheus.yaml` is the image's own
 configuration plus `rule_files`: compare it with the image when `grafana/otel-lgtm` is upgraded.
-Nothing routes alerts yet (M4).
+
+### Where a firing alert goes
+
+The lite Prometheus sends every firing alert to `alertmanager`, which does two things:
+
+- **A message a person can open.** One email per problem in one service (alerts are grouped by alert name
+  and service, so three series of the same alert are one message) reaches Mailpit,
+  <http://127.0.0.1:8025>, within about a minute. Subject and body give the alert, its severity, the service
+  and the runbook link; when the alert resolves, a second message says `RESOLVED`. An alert that keeps
+  firing unchanged is mailed again no sooner than one hour later.
+- **A list a program can read.** The firing alerts as JSON: <http://127.0.0.1:9093/api/v2/alerts>
+  (`ALERTMANAGER_PORT` changes the port), for example
+  `curl -s 'http://127.0.0.1:9093/api/v2/alerts?active=true&silenced=false'`. Each item has `labels`
+  (`alertname`, `severity`, `job` or `service`), `annotations` (`summary`, `runbook_url`), `startsAt` and
+  `status`. This is where the triage agent starts. The API has no login and is bound to the loopback.
+
+`platform/lite/alertmanager.yaml` holds the routing; `make evidence AC=m4-alert-routing` proves it (about
+8 minutes: it ends by stopping `orders` and waiting for the real `ServiceDown`). Out of scope: paging, chat,
+on-call rotations, and routing in the full profile, which has no Alertmanager yet. Alertmanager keeps its
+state (silences, what it already sent) in a volume that `make reset` deletes.
 
 Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
 MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).

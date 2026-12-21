@@ -14,12 +14,12 @@ listed here cannot be seeded yet.
 
 | Incident (row below) | Section | Start | End | Alert that should fire |
 |---|---|---|---|---|
-| A service stops | Traffic, capacity and real time | `make incident NAME=courier-location-down` | `make incident-stop NAME=courier-location-down` | `ServiceDown`, within 7 min |
+| A service stops | Traffic, capacity and real time | `make incident NAME=dispatch-down` | `make incident-stop NAME=dispatch-down` | `ServiceDown`, within 7 min |
 | Items stuck where nothing watches | Queues, events and background work | `make incident NAME=bus-down` | `make incident-stop NAME=bus-down` | `OrdersOutboxOldestEntryTooOld`, within 7 min |
 | Items stuck where nothing watches | Queues, events and background work | `make incident NAME=no-couriers` | `make incident-stop NAME=no-couriers` | `DispatchUnassignedOrderTooOld`, within 15 min |
 
 - Each incident is a file in `platform/incidents/` that says what it breaks, how to mend it and which
-  alert must catch it within how long. `courier-location-down` stops one service; `bus-down` stops the
+  alert must catch it within how long. `dispatch-down` stops one service (dispatch, because its `ServiceDown` is quiet in an idle lite city); `bus-down` stops the
   message bus and places an order whose announcement cannot leave the outbox; `no-couriers` accepts an
   order while no courier exists. The two that place an order cancel it when stopped.
 - **Ground truth.** Every run writes `<name>-<start time>.json` (incident, catalog row, cause, order id
@@ -89,7 +89,7 @@ listed here cannot be seeded yet.
 | Thundering herd of positions | Ingestion saturates after a network blip | All couriers resend at once on reconnect | Cut and restore the network | Per-courier rate limit + client jitter |
 | Abusive client | Latency rises for everyone | No per-client rate limit | Script hammering the catalog | Edge rate limiting |
 | Node lost | Errors during replacement | No PDB or graceful shutdown | Kill a k3d node | PDB + readiness + SLO |
-| A service stops | Its part of the city stops working until it is back | The process or container exits and nothing brings it back | Stop the service's container (`make incident NAME=courier-location-down`) | `ServiceDown` alert |
+| A service stops | Its part of the city stops working until it is back | The process or container exits and nothing brings it back | Stop the service's container (`make incident NAME=dispatch-down`) | `ServiceDown` alert |
 | Critical path depends on a non-critical service | Checkout fails because recommendations are down | Synchronous dependency without fallback | Take down the non-critical service | Tier graph + fallback |
 
 ## Calendar and seasonality

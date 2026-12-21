@@ -8,12 +8,12 @@
 # Functions: incident_start and incident_stop; both may set INCIDENT_DETAIL (a string).
 INCIDENT_SECTION="Traffic, capacity and real time"
 INCIDENT_CATALOG_ROW="A service stops"
-INCIDENT_CAUSE="The courier-location container was stopped, so the service stopped reporting and answering."
+INCIDENT_CAUSE="The dispatch container was stopped, so the service stopped reporting and answering."
 INCIDENT_ALERT="ServiceDown"
-INCIDENT_ALERT_LABELS='{"job":"courier-location"}'
+INCIDENT_ALERT_LABELS='{"job":"dispatch"}'
 INCIDENT_FIRES_WITHIN=420
 INCIDENT_RESOLVES_WITHIN=420
 
-incident_start() { incident_compose stop courier-location >/dev/null; }
+incident_start() { incident_compose stop dispatch >/dev/null; }
 
-incident_stop() { incident_compose start courier-location >/dev/null; }
+incident_stop() { incident_compose start dispatch >/dev/null; }

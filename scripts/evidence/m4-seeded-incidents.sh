@@ -63,7 +63,7 @@ echo "  every incident is listed under Seeded incidents with its commands"
 
 echo
 echo "3) the runner refuses a truth directory inside the checkout, and an unknown name, before touching anything:"
-refusal=$(INCIDENT_TRUTH_DIR="$PWD/.evidence/truth" scripts/incident.sh start courier-location-down 2>&1) &&
+refusal=$(INCIDENT_TRUTH_DIR="$PWD/.evidence/truth" scripts/incident.sh start dispatch-down 2>&1) &&
   { echo "  it accepted a truth directory inside the checkout"; exit 1; }
 grep -q 'inside the checkout' <<<"$refusal"
 rm -rf "$PWD/.evidence/truth"

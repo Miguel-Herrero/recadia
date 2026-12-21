@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2034
 # A seeded incident (docs/reference/incident-catalog.md#seeded-incidents). Sourced by
-# scripts/incident.sh; see courier-location-down.sh for the variables and functions.
+# scripts/incident.sh; see dispatch-down.sh for the variables and functions.
 #
 # One accepted order waits for a courier while none exists (an idle lite city has no
 # couriers). The order is cancelled when the incident stops.

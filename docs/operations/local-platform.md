@@ -64,7 +64,7 @@ configuration plus `rule_files`: compare it with the image when `grafana/otel-lg
 Nothing routes alerts yet (M4).
 
 `make incident NAME=<name>` breaks the running city on purpose, and `make incident-stop NAME=<name>`
-mends it (`courier-location-down`, `bus-down`, `no-couriers`). Each run writes what was broken, when, and
+mends it (`dispatch-down`, `bus-down`, `no-couriers`). Each run writes what was broken, when, and
 which alert should fire to `~/.recadia/incident-truth`, outside the checkout
 ([seeded incidents](../reference/incident-catalog.md#seeded-incidents)).
 

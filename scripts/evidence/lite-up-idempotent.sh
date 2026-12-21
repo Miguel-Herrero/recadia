@@ -4,7 +4,32 @@ set -euo pipefail
 source scripts/lib/lite-prometheus.sh
 export COMPOSE_PROGRESS=plain
 probe=services/city-view/zz-idempotent-probe.txt
-trap 'rm -f "$probe"' EXIT
+
+# The hypothesis behind issue #60: a cached rebuild of an unchanged service gives it a new image ID.
+# Always printed, pass or fail, and it never changes the result. It builds with the plain compose
+# command `make up` used before build.sh, twice, so it runs last (it moves the image tags).
+hypothesis() {
+  echo
+  echo "4) hypothesis: does a cached rebuild of an unchanged service change its image ID?"
+  local svc image first second
+  for svc in city-view orders city-sim; do
+    image="$(lite_compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"].get(sys.argv[1], {}).get("image", ""))' "$svc" 2>&1)" || image=""
+    if [[ -z "$image" ]]; then echo "  $svc: no image name found, skipped"; continue; fi
+    lite_compose build "$svc" >/dev/null 2>&1 || { echo "  $svc: first build failed"; continue; }
+    first="$(docker image inspect --format '{{.Id}}' "$image" 2>&1)"
+    lite_compose build "$svc" >/dev/null 2>&1 || { echo "  $svc: second build failed"; continue; }
+    second="$(docker image inspect --format '{{.Id}}' "$image" 2>&1)"
+    if [[ "$first" == "$second" ]]; then verdict="SAME"; else verdict="DIFFERENT"; fi
+    echo "  $svc: build 1 ${first:0:19}, build 2 ${second:0:19} -> $verdict"
+  done
+}
+finish() {
+  local status=$?
+  rm -f "$probe"
+  hypothesis || true
+  exit "$status"
+}
+trap finish EXIT
 
 # "<service> <container id> <image id> <started at>" for every container of the lite project.
 snapshot() {

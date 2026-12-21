@@ -25,5 +25,6 @@
 | [0021](0021-full-profile-k3d-and-argo-cd.md) | Full profile: k3d, Argo CD core, an environment folder in `gitops/` | Accepted |
 | [0022](0022-canary-releases-with-argo-rollouts.md) | Canary releases: Argo Rollouts, replica-weighted steps, a Prometheus analysis, a build-tag fault | Accepted |
 | [0023](0023-outbox-publish-order.md) | Outbox events are published in the order they were saved, by a sequence column | Accepted |
+| [0024](0024-ops-gateway.md) | An ops gateway: agents read orders and dispatch through named, masked, audited operations | Accepted |
 
 Template: Context, Decision, Consequences. Keep each under a page.

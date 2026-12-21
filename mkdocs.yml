@@ -68,6 +68,7 @@ nav:
           - 0021 Full profile: adr/0021-full-profile-k3d-and-argo-cd.md
           - 0022 Canary releases: adr/0022-canary-releases-with-argo-rollouts.md
           - 0023 Outbox publish order: adr/0023-outbox-publish-order.md
+          - 0024 Ops gateway: adr/0024-ops-gateway.md
   - Operations:
       - Repository rules: operations/repository-rules.md
       - Maintainer token: operations/maintainer-token.md

@@ -168,6 +168,52 @@ for the cluster. Useful tools: `pods_list_in_namespace` (`namespace: recadia`), 
 `make evidence AC=m2-k8s-mcp-read` checks that listing and logs work, and
 `make evidence AC=m2-k8s-mcp-no-write` that Kubernetes itself refuses the writes.
 
+## Looking at orders and dispatch (the ops gateway)
+
+To find out what happened to an order, an agent asks the ops gateway
+([ADR 0023](../adr/0023-ops-gateway.md)), started by `make up`. It answers a short catalog of named,
+read-only questions, with personal data masked, and writes every call down. The agent never holds a
+database password. The builder is not connected to it yet: that is a change to its contract.
+
+| | |
+|---|---|
+| MCP | `http://127.0.0.1:8085/mcp` (streamable HTTP; `OPS_GATEWAY_PORT` changes the port) |
+| HTTP | `GET http://127.0.0.1:8085/v1/operations` lists the catalog; `POST /v1/operations/<name>` calls one |
+| Operations | `get_order` (an order and its state history), `list_orders_in_state_longer_than` (what is stuck), `get_dispatch_history` (offers and assignment of an order) |
+| Credential | none for the client; the caller it claims is recorded, not proven |
+
+```bash
+claude mcp add --transport http recadia-ops http://127.0.0.1:8085/mcp
+```
+
+For another harness, point its MCP configuration at the same URL with the streamable HTTP transport.
+
+**Every call says who asks and what for**: `caller` (`agent:builder`) and `purpose` (`issue:<number>` or
+`alert:<name>`, the issue or alert the agent is working on). Over MCP they are arguments of the tool next to
+the operation's own; over HTTP they are in the body. A call without them is refused, and so is a purpose
+that is anything else. For example:
+
+```bash
+curl -s http://127.0.0.1:8085/v1/operations/list_orders_in_state_longer_than \
+  -H 'Content-Type: application/json' \
+  -d '{"caller":"agent:builder","purpose":"issue:85","arguments":{"state":"accepted","older_than":"15m","city":"madrid"}}'
+```
+
+What comes back:
+
+- **Masked.** A customer or courier is a pseudonym (`cust_3f9a…`): the same one every time, so two orders of
+  one customer can be told apart from two customers, and never the real reference. A drop-off is an area of
+  about a kilometre (`lat` and `lng` to two decimals). Free text, such as a cancellation reason, is only its
+  length. There is no argument to ask for more.
+- **Limited.** Each operation returns at most 50 to 100 rows and runs for at most 3 to 5 seconds. Past
+  either, the answer has a `cut` object that says which limit and why; a cut by time has no rows. Narrow the
+  question (a shorter list with `limit`, a `city`) and ask again.
+- **Recorded.** Each call, refused ones too, is a row in `recadia_ops.audit_log` with the caller, the purpose,
+  the operation, the arguments and the number of rows. If it cannot be recorded, it is not answered (503).
+
+`make evidence AC=m4-ops-gateway-read` checks the operations, their limits and that MCP offers the same ones;
+`make evidence AC=m4-ops-gateway-masking` checks the masking, the refusals and the audit log.
+
 ## Runners
 
 | Runner | Harness | Notes |

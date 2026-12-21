@@ -35,6 +35,35 @@ func newItem(t *testing.T, id, eventID string) (domain.Item, domain.Event) {
 	return item, e
 }
 
+// Events of one aggregate are published in the order they were saved, even when
+// the second one carries an earlier time (a replica whose clock runs slow) and a
+// smaller id.
+func TestOutboxPublishesInWriteOrder(t *testing.T) {
+	store := newStore(t)
+	ctx := context.Background()
+	item, first := newItem(t, "00000000-0000-0000-0000-0000000000b1", "f0000000-0000-0000-0000-0000000000b1")
+	if err := store.Create(ctx, item, first); err != nil {
+		t.Fatal(err)
+	}
+	// A second event for the same item, saved later by a replica with a slow clock.
+	item2, second := newItem(t, "00000000-0000-0000-0000-0000000000b2", "00000000-0000-0000-0000-0000000000b2")
+	second.AggregateID = first.AggregateID
+	second.OccurredAt = first.OccurredAt.Add(-time.Hour)
+	if err := store.Create(ctx, item2, second); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	if _, err := store.PublishPending(ctx, 10, func(_ context.Context, e domain.Event) error {
+		got = append(got, e.ID)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != first.ID || got[1] != second.ID {
+		t.Fatalf("published %v, want [%s %s] (write order)", got, first.ID, second.ID)
+	}
+}
+
 func TestOldestPendingAge(t *testing.T) {
 	store := newStore(t)
 	ctx := context.Background()

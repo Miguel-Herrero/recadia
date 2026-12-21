@@ -509,7 +509,7 @@ func (s *Store) OldestPendingAge(ctx context.Context) (time.Duration, error) {
 func pendingEvents(ctx context.Context, tx *sql.Tx, limit int) ([]domain.Event, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, event_type, aggregate_id, payload, occurred_at FROM outbox
-		 WHERE published_at IS NULL ORDER BY occurred_at, id LIMIT ? FOR UPDATE SKIP LOCKED`, limit)
+		 WHERE published_at IS NULL ORDER BY seq LIMIT ? FOR UPDATE SKIP LOCKED`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("select pending events: %w", err)
 	}

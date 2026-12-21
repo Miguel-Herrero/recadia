@@ -41,8 +41,8 @@ for _ in $(seq 1 60); do [[ -f "$out/ready" ]] && break; sleep 1; done
 echo "  connected"
 
 echo
-echo "3) make sim plays evening-smoke (about 3 minutes) while the browser watches:"
-make --no-print-directory sim SCENARIO=evening-smoke | tee "$work/sim.txt"
+echo "3) the simulator plays evening-smoke (about 3 minutes) while the browser watches; the stack was brought up in step 0 and nothing restarts it now (make sim would run make up again):"
+scripts/sim.sh evening-smoke | tee "$work/sim.txt"
 summary=$(sed -n 's/^SUMMARY //p' "$work/sim.txt")
 [[ -n "$summary" ]] || { echo "  the run printed no summary"; exit 1; }
 placed=$(json orders.placed <<<"$summary")
@@ -77,6 +77,7 @@ peak = {k: max(s["drawn"][k] for s in r["samples"]) for k in ("couriers", "order
 print(f"  moved          {last['moves']} position updates changed where a courier is")
 print(f"  peak drawn     {peak}")
 print(f"  reconnections  {last['snapshots'] - 1}")
+print(f"  orders         {last['appeared']} appeared ({last['opened']} by an event), {last['removed']} removed ({last['closed']} by an event)")
 
 def diagnose():
     print("  why, by the browser's own account:")
@@ -98,11 +99,11 @@ need(last["connected"] and last["mapReady"], "the page was not live with a map a
 need(c.get("config", 0) >= 1 and c.get("snapshot", 0) >= 1, "no map settings or snapshot was streamed")
 need(last["moves"] >= 50, f"courier dots hardly moved ({last['moves']} position updates)")
 need(peak["couriers"] >= 5, f"only {peak['couriers']} courier dots at the most")
-need(last["opened"] >= 0.9 * placed, f"{last['opened']} orders appeared for {placed} placed")
+need(last["appeared"] >= 0.9 * placed, f"{last['appeared']} orders appeared for {placed} placed ({last['opened']} by an event, the rest in a snapshot after a reconnect)")
 need(peak["orders"] >= 1, "no order was ever drawn")
 need(last["assigned"] >= 0.9 * placed, f"{last['assigned']} assignments for {placed} orders")
 need(last["maxLines"] >= 1 and peak["lines"] >= 1, "no line was ever drawn between a courier and an order")
-need(last["closed"] >= 0.9 * delivered, f"{last['closed']} orders removed for {delivered} delivered")
+need(last["removed"] >= 0.9 * delivered, f"{last['removed']} orders removed for {delivered} delivered ({last['closed']} by an event)")
 need(page["canvas"], "the map has no canvas")
 print("  the dots moved, orders appeared, lines were drawn, delivered orders were removed")
 

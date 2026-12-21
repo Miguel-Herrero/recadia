@@ -14,6 +14,8 @@
     snapshots: 0,
     moves: 0, // position updates that changed where a courier is
     opened: 0,
+    appeared: 0, // distinct orders that showed up, by an event or inside a snapshot after a reconnect
+    removed: 0, // distinct orders that left, by an event or by being absent from a later snapshot
     assigned: 0,
     closed: 0,
     maxLines: 0,
@@ -27,16 +29,33 @@
 
   const el = (id) => document.getElementById(id);
   let delivered = 0;
+  const everSeen = new Set();
+  const everGone = new Set();
+
+  function appear(id) {
+    everSeen.add(id);
+    view.appeared = everSeen.size;
+  }
+
+  function vanish(id) {
+    everGone.add(id);
+    view.removed = everGone.size;
+  }
 
   function count(type) {
     view.counts[type] = (view.counts[type] || 0) + 1;
   }
 
   function replaceState(snap) {
+    const now = new Set((snap.orders || []).map((o) => o.id));
+    for (const id of orders.keys()) if (!now.has(id)) vanish(id); // closed while the stream was down
     couriers.clear();
     orders.clear();
     for (const c of snap.couriers || []) couriers.set(c.id, c);
-    for (const o of snap.orders || []) orders.set(o.id, o);
+    for (const o of snap.orders || []) {
+      orders.set(o.id, o);
+      appear(o.id);
+    }
   }
 
   const handlers = {
@@ -60,6 +79,7 @@
     order_opened(d) {
       view.opened++;
       orders.set(d.order.id, d.order);
+      appear(d.order.id);
     },
     order_updated(d) {
       orders.set(d.order.id, d.order);
@@ -70,6 +90,7 @@
     },
     order_closed(d) {
       view.closed++;
+      vanish(d.id);
       if (orders.delete(d.id) && d.state === 'delivered') delivered++;
     },
   };

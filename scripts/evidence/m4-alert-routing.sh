@@ -19,14 +19,23 @@ wait_for() { # <description> <timeout seconds> <command...>
   echo "  $what (after $((SECONDS - start))s)"
 }
 mails() { curl -sf "$MP/api/v1/messages" | python3 -c 'import json,sys; print(json.load(sys.stdin)["messages_count"])'; }
+# The helpers filter subjects themselves: Mailpit's search tokenises "[FIRING:1]" in ways a bare word may not match.
 mail_with() { # <subject fragment>: prints the text of the newest message whose subject has it, else nothing
-  curl -sf "$MP/api/v1/search" -G --data-urlencode "query=subject:\"$1\"" | python3 -c '
+  curl -sf "$MP/api/v1/messages?limit=500" | python3 -c '
 import json, sys, urllib.request
-msgs = json.load(sys.stdin)["messages"]
-if msgs:
-    print(json.load(urllib.request.urlopen(sys.argv[1] + "/api/v1/message/" + msgs[0]["ID"]))["Text"])' "$MP"
+mp, frag = sys.argv[1:3]
+for m in json.load(sys.stdin)["messages"]:
+    if frag in m["Subject"]:
+        print(json.load(urllib.request.urlopen(mp + "/api/v1/message/" + m["ID"]))["Text"])
+        break' "$MP" "$1"
 }
-count_with() { curl -sfG "$MP/api/v1/search" --data-urlencode "query=subject:\"$1\"" | python3 -c 'import json,sys; print(json.load(sys.stdin)["messages_count"])'; }
+count_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c 'import json,sys; print(sum(1 for m in json.load(sys.stdin)["messages"] if sys.argv[1] in m["Subject"]))' "$1"; }
+subject_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c '
+import json, sys
+for m in json.load(sys.stdin)["messages"]:
+    if sys.argv[1] in m["Subject"]:
+        print(m["Subject"])
+        break' "$1"; }
 # post_alert <job> <instance> <starts-at> [ends-at]: an alert shaped like ServiceDown's
 post_alert() {
   python3 - "$AM" "$RUNBOOK" "$@" <<'PY'
@@ -61,9 +70,11 @@ echo "$body" | sed 's/^/    | /'
 for want in "ServiceDown" "Severity: page" "Service: evidence-probe" "Runbook: $RUNBOOK"; do
   grep -qF "$want" <<<"$body" || fail "the message does not contain: $want"
 done
-curl -sfG "$MP/api/v1/search" --data-urlencode 'query=subject:"FIRING"' |
-  python3 -c 'import json,sys; s=json.load(sys.stdin)["messages"][0]["Subject"]; print("  subject:", s); sys.exit(0 if "ServiceDown" in s and "page" in s and "evidence-probe" in s else 1)' ||
-  fail "the subject does not name alert, severity and service"
+subj=$(subject_with FIRING)
+echo "  subject: $subj"
+for want in ServiceDown page evidence-probe; do
+  grep -qF "$want" <<<"$subj" || fail "the subject does not name alert, severity and service ($want missing)"
+done
 
 echo
 echo "3) more series of the same problem and a repeated firing add no message:"

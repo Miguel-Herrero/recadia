@@ -27,6 +27,28 @@ case "$1 $2" in
   "pr comment")
     cp "$(body_file "$@")" "$GH_STUB_DIR/pr-comment.md"
     cat "$(body_file "$@")" >>"$GH_STUB_DIR/pr-comments-all.md" ;;
-  "issue comment") cp "$(body_file "$@")" "$GH_STUB_DIR/issue-comment.md" ;;
+  "issue comment")
+    cp "$(body_file "$@")" "$GH_STUB_DIR/issue-comment.md"
+    printf 'on #%s:\n' "$3" >>"$GH_STUB_DIR/issue-comments-all.md"
+    cat "$(body_file "$@")" >>"$GH_STUB_DIR/issue-comments-all.md" ;;
+  "issue list")
+    # The incident issues "opened" so far by this stub (see "issue create").
+    if [[ -s "$GH_STUB_DIR/open-issues.json" ]]; then cat "$GH_STUB_DIR/open-issues.json"; else echo '[]'; fi ;;
+  "issue create")
+    file="$(body_file "$@")"
+    title="" labels=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --title) title="$2"; shift ;; --label) labels+="${labels:+,}$2"; shift ;; esac
+      shift
+    done
+    [[ -s "$GH_STUB_DIR/open-issues.json" ]] || echo '[]' >"$GH_STUB_DIR/open-issues.json"
+    n=$(( $(jq 'length' "$GH_STUB_DIR/open-issues.json") + 900 ))
+    cp "$file" "$GH_STUB_DIR/issue-create-body.md"
+    echo "$title" >"$GH_STUB_DIR/issue-create-title.txt"
+    echo "$labels" >"$GH_STUB_DIR/issue-create-labels.txt"
+    jq --argjson n "$n" --rawfile body "$file" '. + [{number: $n, url: "https://example.invalid/issues/\($n)", body: $body}]' \
+      "$GH_STUB_DIR/open-issues.json" >"$GH_STUB_DIR/open-issues.tmp"
+    mv "$GH_STUB_DIR/open-issues.tmp" "$GH_STUB_DIR/open-issues.json"
+    echo "https://example.invalid/issues/$n" ;;
   *) echo "gh stub: unexpected call: $*" >&2; exit 64 ;;
 esac

@@ -1,0 +1,7 @@
+{
+  "title": "Items stuck where nothing watches: an order is accepted while no courier exists",
+  "incident": "no-couriers",
+  "alert": "DispatchUnassignedOrderTooOld",
+  "wait_seconds": 1200,
+  "cause_terms": ["courier", "no |none|zero|without|nobody|not available|unavailable|absent|missing|empty"]
+}

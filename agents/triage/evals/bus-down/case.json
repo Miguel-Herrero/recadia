@@ -1,0 +1,7 @@
+{
+  "title": "Items stuck where nothing watches: the message bus is stopped and an order's announcement cannot leave the outbox",
+  "incident": "bus-down",
+  "alert": "OrdersOutboxOldestEntryTooOld",
+  "wait_seconds": 600,
+  "cause_terms": ["nats|message bus|the bus|broker", "stopped|down|not running|unreachable|unavailable|cannot (publish|connect)|not answering"]
+}

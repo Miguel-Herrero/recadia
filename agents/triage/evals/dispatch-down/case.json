@@ -1,0 +1,7 @@
+{
+  "title": "A service stops: the dispatch container is stopped and ServiceDown fires",
+  "incident": "dispatch-down",
+  "alert": "ServiceDown",
+  "wait_seconds": 600,
+  "cause_terms": ["dispatch", "stopped|down|not running|exited|not reporting|unreachable|not answering|container"]
+}

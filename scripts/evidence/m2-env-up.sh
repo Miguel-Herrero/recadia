@@ -4,7 +4,18 @@ set -euo pipefail
 cluster="${ENV_CLUSTER:-recadia-env}"
 ns=recadia
 k() { kubectl --context "kind-$cluster" -n "$ns" "$@"; }
-trap 'make --no-print-directory env-down >/dev/null 2>&1 || true' EXIT
+# On failure show the pods and their logs before the cluster goes away.
+on_exit() {
+  status=$?
+  if [[ $status -ne 0 ]]; then
+    echo "--- pods and logs of $cluster (the script failed)" >&2
+    k get pods -o wide >&2 || true
+    k logs --all-containers --prefix --tail=40 -l app.kubernetes.io/part-of=recadia >&2 || true
+    k logs deploy/mysql --tail=40 >&2 || true
+  fi
+  make --no-print-directory env-down >/dev/null 2>&1 || true
+}
+trap on_exit EXIT
 
 echo "1) the manifests list every service, render with Kustomize and follow the Kubernetes rules:"
 make --no-print-directory env-check

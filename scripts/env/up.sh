@@ -52,27 +52,79 @@ k -n "$ns" rollout status deployment/mysql --timeout="${wait_s}s"
 
 echo "env-up: migrations of every services/*/migrations"
 pf_port="${ENV_MYSQL_PORT:-13306}"
-k -n "$ns" port-forward svc/mysql "$pf_port:3306" >/dev/null 2>&1 &
+pf_log="$(mktemp)"
+pf_pid=""
+
+# fail <what>: say what failed and show what the cluster knows, then stop.
+fail() {
+  echo "env-up: $1" >&2
+  echo "--- port-forward log" >&2
+  cat "$pf_log" >&2 || true
+  k -n "$ns" get pods -o wide >&2 || true
+  echo "--- mysql logs" >&2
+  k -n "$ns" logs deploy/mysql --tail=40 >&2 || true
+  exit 1
+}
+cleanup() {
+  [[ -n "$pf_pid" ]] && kill "$pf_pid" 2>/dev/null || true
+  rm -f "$pf_log"
+}
+trap cleanup EXIT
+
+# The MySQL image runs a temporary server while it initialises; it can pass the readiness probe
+# before the real server accepts logins. Wait for a root login inside the pod.
+logged_in=0
+for _ in $(seq 1 60); do
+  if k -n "$ns" exec deploy/mysql -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1"' >/dev/null 2>&1; then
+    logged_in=1
+    break
+  fi
+  sleep 2
+done
+[[ $logged_in -eq 1 ]] || fail "mysql did not accept a root login within 2 minutes"
+
+k -n "$ns" port-forward svc/mysql "$pf_port:3306" >"$pf_log" 2>&1 &
 pf_pid=$!
-trap 'kill "$pf_pid" 2>/dev/null || true' EXIT
+listening=0
 for _ in $(seq 1 30); do
-  (exec 3<>"/dev/tcp/127.0.0.1/$pf_port") 2>/dev/null && break
+  kill -0 "$pf_pid" 2>/dev/null || fail "the port-forward to mysql exited"
+  if (exec 3<>"/dev/tcp/127.0.0.1/$pf_port") 2>/dev/null; then
+    listening=1
+    break
+  fi
   sleep 1
 done
+[[ $listening -eq 1 ]] || fail "nothing listens on 127.0.0.1:$pf_port after 30 seconds"
+
 for dir in "$root"/services/*/migrations; do
   [[ -d "$dir" ]] || continue
   db=recadia
   if [[ -f "$dir/lite-database" ]]; then
     db="$(tr -d '[:space:]' <"$dir/lite-database")"
     [[ "$db" =~ ^[a-z][a-z0-9_]*$ ]] || { echo "env-up: $dir/lite-database must hold a database name" >&2; exit 1; }
-    k -n "$ns" exec deploy/mysql -- sh -c "mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -e 'CREATE DATABASE IF NOT EXISTS \`$db\`'" 2>/dev/null
+    k -n "$ns" exec deploy/mysql -- sh -c "mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -e 'CREATE DATABASE IF NOT EXISTS \`$db\`'" \
+      || fail "could not create database $db"
   fi
-  "$atlas" migrate apply --dir "file://$dir" \
-    --url "mysql://root:${MYSQL_ROOT_PASSWORD}@127.0.0.1:$pf_port/$db" >/dev/null
+  applied=0
+  for attempt in 1 2 3 4 5; do
+    if out="$("$atlas" migrate apply --dir "file://$dir" \
+      --url "mysql://root:${MYSQL_ROOT_PASSWORD}@127.0.0.1:$pf_port/$db" 2>&1)"; then
+      applied=1
+      break
+    fi
+    echo "  atlas attempt $attempt failed for $db, retrying" >&2
+    sleep 3
+  done
+  if [[ $applied -ne 1 ]]; then
+    echo "${out//"$MYSQL_ROOT_PASSWORD"/***}" >&2
+    fail "atlas could not apply ${dir#"$root"/} to $db"
+  fi
   echo "  ${dir#"$root"/} -> $db"
 done
 kill "$pf_pid" 2>/dev/null || true
+pf_pid=""
 trap - EXIT
+rm -f "$pf_log"
 
 echo "env-up: waiting until every deployment is available (up to ${wait_s}s)"
 # A service that started before its database existed restarts with a back-off: ask it to start

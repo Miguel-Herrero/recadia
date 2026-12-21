@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -63,11 +64,35 @@ func Setup(ctx context.Context, cfg Config) (func(context.Context) error, error)
 	mp := sdkmetric.NewMeterProvider(
 		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExp, readerOpts...)),
 		sdkmetric.WithResource(res))
+	if err := registerHeartbeat(mp, time.Now()); err != nil {
+		return nil, err
+	}
 	otel.SetTracerProvider(tp)
 	otel.SetMeterProvider(mp)
 	return func(ctx context.Context) error {
 		return errors.Join(tp.Shutdown(ctx), mp.Shutdown(ctx))
 	}, nil
+}
+
+// registerHeartbeat makes the service report on every export, with or without traffic:
+//
+//	service_start_time_seconds   when this process started (unix seconds)
+//
+// A counter that was never incremented exports nothing, so an idle service would send no
+// metrics at all and the ServiceDown alert (which looks for target_info, sent along with
+// any metric) would report it as down.
+func registerHeartbeat(mp *sdkmetric.MeterProvider, started time.Time) error {
+	_, err := mp.Meter("recadia/heartbeat").Int64ObservableGauge("service_start_time_seconds",
+		metric.WithDescription("Unix time at which the process started; reported on every export."),
+		metric.WithUnit("s"),
+		metric.WithInt64Callback(func(_ context.Context, o metric.Int64Observer) error {
+			o.Observe(started.Unix())
+			return nil
+		}))
+	if err != nil {
+		return fmt.Errorf("heartbeat gauge: %w", err)
+	}
+	return nil
 }
 
 // NewLogger returns a JSON logger that adds trace_id and span_id to every

@@ -25,6 +25,12 @@ git-ignored. Every port is bound to `127.0.0.1`.
 | `s3` | SeaweedFS 4.58 | 8333 | S3-compatible object storage; bucket `recadia` created by `make up` |
 | `lgtm` | grafana/otel-lgtm 0.44 | Grafana 3000, OTLP 4317/4318 | Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector |
 | `mailpit` | Mailpit 1.35 | SMTP 1025, UI 8025 | Catches every email sent locally |
+| `obs-mcp` | grafana/mcp-grafana 0.14 | 8100 (`/mcp`) | Read-only window on metrics, logs and traces for agents ([how to connect](../playbook/agents.md#reading-metrics-logs-and-traces)) |
+| `log-shipper` | Grafana Alloy 1.12 | none | Sends every container's stdout to Loki; it mounts the Docker socket ([ADR 0018](../adr/0018-observability-mcp.md)) |
+
+`make up` creates the Grafana service account of `obs-mcp` (a Viewer, never an admin) and keeps its
+token in `platform/lite/.state/`, which git ignores. `make reset` deletes the account with Grafana's
+data, and the next `make up` makes a new one.
 
 ## Services and alert rules
 

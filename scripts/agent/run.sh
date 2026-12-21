@@ -129,7 +129,20 @@ runner_json="$run_dir/runner.json"
 [[ -s "$runner_json" ]] || echo '{}' >"$runner_json"
 final="$(jq -r '.final_message // ""' "$runner_json")"
 # Whoever does the work only proposes; accepting an unverified item is the reviewer's call.
-final="$(perl -CSD -Mutf8 -pe 's/→\s*accepted\b/→ needs a decision (the agent proposes: accepted)/gi' <<<"$final")"
+# A decision already in the description before this run is the reviewer's: its line, copied as it
+# is, stays. Only lines that were there before the run count, so a new line cannot borrow the
+# format of a decision.
+: >"$run_dir/decisions-before.md"
+[[ -z "$pr" ]] || jq -r '.body // ""' <<<"$pr_json" >"$run_dir/decisions-before.md"
+final="$(DECISIONS="$run_dir/decisions-before.md" perl -CSD -Mutf8 -e '
+  open(my $f, "<:encoding(UTF-8)", $ENV{DECISIONS}) or die;
+  my %kept;
+  while (<$f>) { s/\s+\z//; $kept{$_} = 1 if /→\s*accepted\b/i }
+  while (<STDIN>) {
+    my $line = $_; (my $key = $line) =~ s/\s+\z//;
+    $line =~ s/→\s*accepted\b/→ needs a decision (the agent proposes: accepted)/gi unless $kept{$key};
+    print $line;
+  }' <<<"$final")"
 commits="$(git -C "$worktree" rev-list --count "$base..HEAD")"
 
 # 5. Decide: a pull request, or a stop with its reason.

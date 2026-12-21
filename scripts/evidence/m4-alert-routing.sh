@@ -28,7 +28,6 @@ wait_for() { # <description> <timeout seconds> <command...>
   done
   echo "  $what (after $((SECONDS - start))s)"
 }
-mails() { curl -sf "$MP/api/v1/messages" | python3 -c 'import json,sys; print(json.load(sys.stdin)["messages_count"])'; }
 # The helpers filter subjects themselves: Mailpit's search tokenises "[FIRING:1]" in ways a bare word may not match.
 mail_with() { # <subject fragment>...: prints the text of the newest message whose subject has all of them, else nothing
   curl -sf "$MP/api/v1/messages?limit=500" | python3 -c '
@@ -39,7 +38,10 @@ for m in json.load(sys.stdin)["messages"]:
         print(json.load(urllib.request.urlopen(mp + "/api/v1/message/" + m["ID"]))["Text"])
         break' "$MP" "$@"
 }
-count_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c 'import json,sys; print(sum(1 for m in json.load(sys.stdin)["messages"] if sys.argv[1] in m["Subject"]))' "$1"; }
+# count_with <subject fragment>...: messages whose subject has all of them. Always name the service, so real alerts of the stack are never counted.
+count_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c 'import json,sys; print(sum(1 for m in json.load(sys.stdin)["messages"] if all(f in m["Subject"] for f in sys.argv[1:])))' "$@"; }
+probe_mails() { count_with ServiceDown "in evidence-probe"; }
+other_mails() { count_with ServiceDown "in evidence-other"; }
 subject_with() { curl -sf "$MP/api/v1/messages?limit=500" | python3 -c '
 import json, sys
 for m in json.load(sys.stdin)["messages"]:
@@ -73,7 +75,7 @@ echo
 echo "2) a firing alert reaches the mailbox in under two minutes, with everything a person needs:"
 start=$SECONDS
 post_alert evidence-probe a "$(now)"
-wait_for "a message about ServiceDown arrived" 120 '[[ $(count_with ServiceDown) -ge 1 ]]'
+wait_for "a message about ServiceDown arrived" 120 '[[ $(probe_mails) -ge 1 ]]'
 (( SECONDS - start <= 120 )) || fail "took longer than two minutes"
 body=$(mail_with 'FIRING' 'ServiceDown' 'evidence-probe')
 [[ -n $body ]] || fail "the ServiceDown message has an empty text part"
@@ -89,18 +91,18 @@ done
 
 echo
 echo "3) more series of the same problem and a repeated firing add no message:"
-before=$(mails)
+before=$(probe_mails)
 for i in b c d; do post_alert evidence-probe "$i" "$(now)"; done
-wait_for "the group is notified once for its new members" 90 '[[ $(mails) -gt $before ]]'
-settled=$(mails)
+wait_for "the group is notified once for its new members" 90 '[[ $(probe_mails) -gt $before ]]'
+settled=$(probe_mails)
 sleep 5
-[[ $(mails) -eq $settled ]] || fail "one problem sent more than one message in a round"
+[[ $(probe_mails) -eq $settled ]] || fail "one problem sent more than one message in a round"
 # The same alerts again, unchanged, three group intervals long: nothing new before repeat_interval.
 for round in 1 2 3; do
   for i in a b c d; do post_alert evidence-probe "$i" "$(now)"; done
   sleep 35
 done
-[[ $(mails) -eq $settled ]] || fail "a repeated firing sent another message within the hour"
+[[ $(probe_mails) -eq $settled ]] || fail "a repeated firing sent another message within the hour"
 [[ $((settled - before)) -eq 1 ]] || fail "three new series of one problem sent $((settled - before)) messages, not one"
 echo "  four series, one group: one message for the three new ones, none for repeats"
 curl -sf "$AM/api/v2/status" | python3 -c '
@@ -109,9 +111,9 @@ cfg = json.load(sys.stdin)["config"]["original"]
 assert "repeat_interval: 1h" in cfg, "repeat_interval is not 1h"
 assert "alertname" in cfg and "job" in cfg, "grouping is not by alert and service"
 print("  configuration: grouped by alertname, job, service; repeat_interval 1h")' || fail "Alertmanager configuration"
-other=$(mails)
+other=$(other_mails)
 post_alert evidence-other a "$(now)"
-wait_for "a different service gets its own message" 90 '[[ $(mails) -gt $other ]]'
+wait_for "a different service gets its own message" 90 '[[ $(other_mails) -gt $other ]]'
 
 echo
 echo "4) the firing alerts are readable as JSON at $AM/api/v2/alerts:"
@@ -132,7 +134,7 @@ echo
 echo "5) when the alert resolves a second message says so:"
 for i in a b c d; do post_alert evidence-probe "$i" "$(ago 120)" "$(now)"; done
 post_alert evidence-other a "$(ago 120)" "$(now)"
-wait_for "a RESOLVED message arrived for each of the two services" 90 '[[ $(count_with RESOLVED) -ge 2 ]]'
+wait_for "a RESOLVED message arrived for each of the two services" 90 '[[ $(count_with RESOLVED ServiceDown "in evidence-probe") -ge 1 && $(count_with RESOLVED ServiceDown "in evidence-other") -ge 1 ]]'
 body=$(mail_with 'RESOLVED' 'ServiceDown' 'evidence-probe')
 [[ -n $body ]] || fail "the resolution message has an empty text part"
 echo "$body" | sed 's/^/    | /'
@@ -148,11 +150,11 @@ lite_compose stop orders >/dev/null
 firing() { [[ $(alert_state ServiceDown) == firing ]]; }
 wait_for "ServiceDown fires in Prometheus" 420 firing
 fired=$SECONDS
-wait_for "its message names orders" 120 '[[ $(count_with "in orders") -ge 1 ]]'
+wait_for "its message names orders" 120 '[[ $(count_with FIRING ServiceDown "in orders") -ge 1 ]]'
 echo "  message ${SECONDS}s - ${fired}s after the alert fired"
 (( SECONDS - fired <= 120 )) || fail "the real alert took longer than two minutes to reach the mailbox"
 mail_with 'FIRING' 'ServiceDown' 'in orders' | grep -qF "Runbook: $RUNBOOK" || fail "the real message has no runbook link"
 lite_compose start orders >/dev/null
-wait_for "the resolution of the real alert is mailed" 420 '[[ $(count_with RESOLVED) -ge 1 ]]'
+wait_for "the resolution of the real alert is mailed" 420 '[[ $(count_with RESOLVED ServiceDown "in orders") -ge 1 ]]'
 
 echo "PASS"

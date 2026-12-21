@@ -85,8 +85,12 @@ echo "  at most $max pod(s) of 10 ever ran the new version"
 [[ "$(rollout_field '{.status.stableRS}')" == "$before" ]] || { echo "  the stable version is not the one that was running"; exit 1; }
 gone() { [[ "$(new_rs_replicas "$new_hash")" == 0 ]]; }
 wait_for 120 "no pod runs the new version any more" gone
-images=$(k get pods -l app.kubernetes.io/name=orders --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}')
-[[ "$(echo "$images" | sort -u)" == "$stable_image" ]] || { echo "  pods still run another image:"; echo "$images"; exit 1; }
+pod_images() { k get pods -l app.kubernetes.io/name=orders --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}' | sort -u; }
+only_stable() { [[ "$(pod_images)" == "$stable_image" ]]; }
+# pods being deleted still report Running: wait for them to be gone, then stay strict
+wait_for 120 "every running pod has the stable image" only_stable || true
+images=$(pod_images)
+[[ "$images" == "$stable_image" ]] || { echo "  pods still run another image:"; echo "$images"; exit 1; }
 echo "  every orders pod runs $stable_image"
 
 echo

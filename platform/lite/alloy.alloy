@@ -1,0 +1,39 @@
+// Ships container logs to the lite Loki (ADR 0018). Every container of the compose project is
+// followed except the observability stack itself and this shipper, and labelled `service_name`
+// with its compose service, like the metrics and traces the services send over OTLP.
+
+discovery.docker "lite" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=recadia"]
+  }
+}
+
+discovery.relabel "lite" {
+  targets = discovery.docker.lite.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+
+  rule {
+    source_labels = ["service_name"]
+    regex         = "lgtm|log-shipper"
+    action        = "drop"
+  }
+}
+
+loki.source.docker "lite" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.lite.output
+  forward_to = [loki.write.lgtm.receiver]
+}
+
+loki.write "lgtm" {
+  endpoint {
+    url = "http://lgtm:3100/loki/api/v1/push"
+  }
+}

@@ -16,6 +16,9 @@ coverage.out
 *.pem
 *.key
 
+# Token of the lite observability MCP server's service account, made by `make up`
+platform/lite/.state/
+
 # Claude Code local files
 .claude/settings.local.json
 CLAUDE.local.md

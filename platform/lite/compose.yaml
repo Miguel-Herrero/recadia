@@ -78,6 +78,9 @@ services:
   # Grafana, Prometheus, Loki, Tempo and an OpenTelemetry Collector in one container.
   lgtm:
     image: grafana/otel-lgtm:0.44.0
+    environment:
+      # Tempo's own MCP server: the observability MCP server reaches it through Grafana to run TraceQL.
+      TEMPO_EXTRA_ARGS: -query-frontend.mcp-server.enabled=true
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
       - "127.0.0.1:${OTLP_GRPC_PORT:-4317}:4317"
@@ -253,7 +256,58 @@ services:
       retries: 20
       start_period: 5s
 
+  # Ships the stdout of every container of this project to Loki, labelled by compose service: the
+  # services write JSON logs to stdout only, so without it Loki would be empty (ADR 0018). It reads
+  # them through the Docker socket, which is root-equivalent on the VM: nothing but this container
+  # mounts it, it publishes no port, and no agent is given access to it.
+  log-shipper:
+    profiles: [services]
+    image: grafana/alloy:v1.12.0
+    command: ["run", "--storage.path=/var/lib/alloy/data", "--server.http.listen-addr=127.0.0.1:12345", "/etc/alloy/config.alloy"]
+    user: root
+    volumes:
+      - ./alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - log-shipper-data:/var/lib/alloy/data
+    depends_on:
+      lgtm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/12345; printf \"GET /-/ready HTTP/1.0\\r\\n\\r\\n\" >&3; grep -q \"200 OK\" <&3'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  # The observability MCP server for agents (ADR 0018): reads Prometheus, Loki and Tempo through
+  # Grafana with a read-only service account that `make up` creates (platform/lite/obs-mcp-init.sh).
+  # Write tools are switched off as well, but the account is what makes writing impossible. Published
+  # on the loopback only. The token reaches it through the environment of `make up`, never a file in git.
+  obs-mcp:
+    profiles: [services]
+    image: grafana/mcp-grafana:0.14.0
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        [ -n "$$GRAFANA_SERVICE_ACCOUNT_TOKEN" ] || { echo "no service account token: start it with make up" >&2; exit 1; }
+        exec /app/mcp-grafana "$$@"
+      - --
+    command: ["--transport", "streamable-http", "--address", "0.0.0.0:8000", "--disable-write"]
+    environment:
+      GRAFANA_URL: http://lgtm:3000
+      GRAFANA_SERVICE_ACCOUNT_TOKEN: ${OBS_MCP_TOKEN:-}
+    ports: ["127.0.0.1:${OBS_MCP_PORT:-8100}:8000"]
+    depends_on:
+      lgtm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000; printf \"GET /healthz HTTP/1.0\\r\\n\\r\\n\" >&3; grep -q \"200 OK\" <&3'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
 volumes:
+  log-shipper-data:
   mysql-data:
   redis-queue-data:
   nats-data:

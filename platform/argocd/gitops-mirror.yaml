@@ -1,0 +1,76 @@
+# The git remote of the "local" environment: a bare repository served by `git daemon` inside the
+# cluster. `make up PROFILE=full` pushes the checkout's HEAD to it, and Argo CD reads gitops/ from it
+# (git://gitops-mirror.argocd.svc.cluster.local/recadia.git). Anyone who can reach the cluster can
+# push: this is a laptop-only city, not a place for secrets (ADR 0021).
+# It runs the Argo CD image, which already carries git and git-daemon, so no other image is needed.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitops-mirror
+  labels: {app.kubernetes.io/name: gitops-mirror, app.kubernetes.io/part-of: recadia-platform}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 256Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-mirror
+  labels: {app.kubernetes.io/name: gitops-mirror, app.kubernetes.io/part-of: recadia-platform}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: gitops-mirror}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: gitops-mirror, app.kubernetes.io/part-of: recadia-platform}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: git-daemon
+          image: quay.io/argoproj/argocd:v3.3.0
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              git init --bare --quiet --initial-branch=main /repos/recadia.git
+              exec git daemon --reuseaddr --export-all --enable=receive-pack \
+                --base-path=/repos --listen=0.0.0.0 --port=9418 /repos
+          env:
+            - {name: HOME, value: /tmp}
+          ports:
+            - {name: git, containerPort: 9418}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            tcpSocket: {port: git}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: git}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: repos, mountPath: /repos}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: repos
+          persistentVolumeClaim: {claimName: gitops-mirror}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitops-mirror
+  labels: {app.kubernetes.io/name: gitops-mirror, app.kubernetes.io/part-of: recadia-platform}
+spec:
+  selector: {app.kubernetes.io/name: gitops-mirror}
+  ports:
+    - {name: git, port: 9418, targetPort: git}

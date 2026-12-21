@@ -1,0 +1,26 @@
+# Argo CD for the full profile: the upstream "core" install (application controller, repo server,
+# Redis and the ApplicationSet controller; no API server, no UI, no Dex, no login), pinned by tag,
+# plus a git mirror inside the cluster for the repository's gitops/ folder (ADR 0021).
+#
+# The tag below and the image of gitops-mirror.yaml must be the same version: Renovate raises them in
+# one pull request (renovate.json) and scripts/full/check.sh fails when they differ.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - github.com/argoproj/argo-cd/manifests/core-install?ref=v3.3.0
+  - gitops-mirror.yaml
+patches:
+  - target: {kind: ConfigMap, name: argocd-cm}
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        # The configuration of an environment lives in this repository, outside the folder that
+        # holds the Kustomization (the SQL files of the migrations), and the repository is ours.
+        kustomize.buildOptions: --load-restrictor LoadRestrictionsNone
+        # A laptop city has no webhook: look at the repository every 30 seconds instead of 3 minutes.
+        timeout.reconciliation: 30s
+        timeout.reconciliation.jitter: 0s

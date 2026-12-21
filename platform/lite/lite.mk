@@ -5,7 +5,7 @@ COMPOSE := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV
 # Infrastructure only: the services start after it is healthy and migrated.
 COMPOSE_INFRA := docker compose -f $(ROOT)/platform/lite/compose.yaml --env-file $(ENV_FILE)
 
-.PHONY: up down reset ps logs docker-check docker-clean
+.PHONY: up-lite down-lite reset ps logs docker-check docker-clean
 
 docker-check: ## Check that Docker is reachable and big enough
 	@scripts/docker-check.sh
@@ -13,7 +13,8 @@ docker-check: ## Check that Docker is reachable and big enough
 docker-clean: ## Free Docker build cache and dangling images; on macOS, trim the Colima VM's disks
 	@scripts/docker-clean.sh
 
-up: docker-check $(PROMTOOL) $(ATLAS) ## Start the lite profile and its services, and wait until everything is healthy
+# `make up` and `make down` choose between this profile and the full one (PROFILE=lite|full, root Makefile).
+up-lite: docker-check $(PROMTOOL) $(ATLAS)
 	@$(PROMTOOL) check rules $(ROOT)/platform/alerts/rules/*.yml
 	@$(COMPOSE_INFRA) up -d --wait --wait-timeout 300
 	@set -a; source $(ENV_FILE); set +a; platform/lite/init.sh
@@ -29,10 +30,10 @@ sim-usage:
 	@[[ -n "$(SCENARIO)" && -f "$(ROOT)/services/city-sim/scenarios/$(SCENARIO).json" ]] || { \
 	  echo "usage: make sim SCENARIO=<name>; scenarios: $$(ls $(ROOT)/services/city-sim/scenarios | sed 's/\.json$$//' | tr '\n' ' ')"; exit 2; }
 
-sim: sim-usage up ## Play a city-sim scenario against the lite profile: make sim SCENARIO=<name>
+sim: sim-usage up-lite ## Play a city-sim scenario against the lite profile: make sim SCENARIO=<name>
 	@scripts/sim.sh "$(SCENARIO)" "$(or $(SEED),0)" "$(or $(SPEED),0)"
 
-down: ## Stop the lite profile (data is kept)
+down-lite:
 	@$(COMPOSE) down
 
 reset: ## Stop the lite profile and delete its data volumes

@@ -31,6 +31,7 @@ jq --arg version "$version" '{
   turns: .num_turns, duration_ms: .duration_ms,
   is_error: .is_error, subtype: .subtype,
   permission_denials: (.permission_denials // [] | length),
+  refused_calls: [.permission_denials // [] | .[] | (.tool_input.command // "\(.tool_name) \(.tool_input | tojson)")],
   final_message: .result
 }' "$RUN_DIR/claude.json" >"$RUN_DIR/runner.json" || echo '{"harness":"claude-code"}' >"$RUN_DIR/runner.json"
 # A short note sent after the description must not replace it.

@@ -1,0 +1,7 @@
+{
+  "number": 112,
+  "title": "Fixture issue 112 (a stop after refused calls)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/112",
+  "body": "### In plain words\nA fixture whose run stops after the harness refused some calls.\n\nfake-mode: refused\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n"
+}

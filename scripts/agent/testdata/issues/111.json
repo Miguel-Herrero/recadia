@@ -1,0 +1,7 @@
+{
+  "number": 111,
+  "title": "Fixture issue 111 (an incomplete description on a new run)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/111",
+  "body": "### In plain words\nA fixture whose first run commits and then sends an incomplete description.\n\nfake-mode: incomplete\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n"
+}

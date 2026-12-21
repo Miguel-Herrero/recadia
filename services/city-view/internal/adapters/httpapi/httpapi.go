@@ -12,6 +12,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -111,9 +113,13 @@ func NewHandler(live ports.Live, m ports.Metrics, health *Health, opt Options, l
 	if err != nil {
 		return nil, fmt.Errorf("embedded page: %w", err)
 	}
+	csp, err := contentSecurityPolicy(opt.Map.TileURL)
+	if err != nil {
+		return nil, err
+	}
 	a := &api{live: live, metrics: m, log: log, opt: opt}
 	mux := http.NewServeMux()
-	mux.Handle("GET /", page(http.FileServerFS(web)))
+	mux.Handle("GET /", page(csp, http.FileServerFS(web)))
 	mux.HandleFunc("GET /events", a.events)
 	mux.HandleFunc("GET /healthz", health.live)
 	mux.HandleFunc("GET /readyz", health.ready)
@@ -125,11 +131,38 @@ func NewHandler(live ports.Live, m ports.Metrics, health *Health, opt Options, l
 	), nil
 }
 
-// page adds the headers of the page: no sniffing, no framing, and the origin of the page sent
-// to the tile provider, which its usage policy asks for.
-func page(next http.Handler) http.Handler {
+// contentSecurityPolicy is what the page may load: scripts and stylesheets only from this service
+// (the pinned files under web/vendor), and tiles only from the tile provider's origin. Nothing
+// third-party can run or style the page, whatever the HTML says. Styles set on elements by
+// MapLibre need style-src-attr; stylesheets and <style> elements stay same-origin. MapLibre runs
+// its worker from a blob: URL it builds from the pinned script.
+func contentSecurityPolicy(tileURL string) (string, error) {
+	u, err := url.Parse(tileURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(u.Host, "{}*") {
+		return "", fmt.Errorf("tile URL %q: want an http(s) URL with a fixed host", tileURL)
+	}
+	tiles := u.Scheme + "://" + u.Host
+	return strings.Join([]string{
+		"default-src 'none'",
+		"script-src 'self'",
+		"style-src-elem 'self'",
+		"style-src-attr 'unsafe-inline'",
+		"worker-src blob:",
+		"img-src 'self' data: blob: " + tiles,
+		"connect-src 'self' " + tiles,
+		"base-uri 'none'",
+		"form-action 'none'",
+		"object-src 'none'",
+		"frame-ancestors 'none'",
+	}, "; "), nil
+}
+
+// page adds the headers of the page: no sniffing, no framing, the origin of the page sent
+// to the tile provider, which its usage policy asks for, and the Content-Security-Policy.
+func page(csp string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
+		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")

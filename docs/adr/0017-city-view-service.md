@@ -45,9 +45,22 @@ being shown the project can see what it does without reading a dashboard.
   browser on demand and never in bulk, and no deeper than zoom 19; nothing is prefetched or cached
   by the service. That policy is for light use: a deployment that is not a laptop must set
   `TILE_URL` to a provider it has an agreement with.
-- **Dependencies.** Nothing new on the Go side (NATS client, OpenTelemetry). MapLibre GL JS is loaded
-  by the page from a CDN at a fixed version, so that no JavaScript toolchain enters the repository; the
-  browser needs the internet for tiles anyway.
+- **Dependencies.** Nothing new on the Go side (NATS client, OpenTelemetry). MapLibre GL JS 5.0.0 is
+  **vendored**: its `dist` files are committed under `web/vendor/`, embedded in the binary and served
+  by `city-view` itself, so that no JavaScript toolchain enters the repository and the page needs no
+  third-party origin for code. *Amended (#59): it was first loaded from a CDN at a fixed version,
+  with no hash.* The two options were vendoring and keeping the CDN with a Subresource Integrity
+  (SRI) hash. Vendoring won because the CDN adds a runtime dependency and an origin to trust for a
+  hash that would sit in the repository anyway, and because a CSP can then say `'self'` and nothing
+  else. Three layers pin the code: `web/vendor/SHA256SUMS` records the checksum of each file
+  (checked by `city-view-assets-pinned`); the page carries an `integrity` attribute for each, so a
+  browser refuses a changed file even if the binary were altered after the check; and the
+  Content-Security-Policy allows scripts and stylesheets from `'self'` only, tiles and tile
+  requests from the origin of `TILE_URL` only, and nothing else (`default-src 'none'`). A
+  `TILE_URL` whose host is a template is therefore refused at start.
+  To update MapLibre: replace the files with the release's `dist` files, run `shasum -a 256` into
+  `SHA256SUMS`, and update the two `integrity` values in `index.html`. Updates are by hand: automatic
+  ones (Renovate) are out of scope.
 
 **Consequences.**
 
@@ -58,15 +71,16 @@ being shown the project can see what it does without reading a dashboard.
   is a stuck order.
 - Position events are kept by the bus for 30 minutes at most, so a restart after a longer outage
   shows couriers again only as they report.
-- MapLibre is not pinned by hash (no subresource integrity) and not vendored: it is a third-party
-  script served by a CDN. Vendoring it with a lockfile, or adding the hash, is the next step
-  and wants a machine that can fetch it.
+- The vendored files are the ones jsDelivr served for `maplibre-gl@5.0.0`; nothing here proves
+  they equal the upstream release byte for byte, only that they no longer change unnoticed.
+  The CSP is asserted by a test on the header; that a browser runs the page under it, and refuses
+  a tampered file, is the browser's behaviour and is not exercised by a test.
 - No metric tells how old the newest event the view has read is, so a bus that stalls silently is
   not alerted on yet; `ServiceDown` covers the process, and `city_view_events_received_total`
   not moving during a scenario shows the rest.
-- The page's layout and its Content-Security-Policy are checked only by the one screenshot of
-  `m1-view-live` and by the headers a test asserts; no test renders other viewport sizes or
-  checks that the page works under a stricter policy. A page that is slightly off is not a
+- The page's layout is checked only by the one screenshot of `m1-view-live`; no test renders other
+  viewport sizes. Its Content-Security-Policy is asserted by the headers a test checks, and
+  `m1-view-live` is the only run of the page under it. A page that is slightly off is not a
   failure of any acceptance criterion.
 - `m1-view-live` needs a Chromium image and a browser with WebGL (software rendering is enough)
   and internet access for tiles, and takes minutes. On a slow runner it has failed once with the

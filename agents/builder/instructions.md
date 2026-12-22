@@ -32,7 +32,14 @@ Do not stop after one refusal. Take the substitute for the kind of refusal:
 - A download (`curl`, `wget`, a package install) is refused → do not try another way to fetch it:
   stop, and say what is needed and why.
 
-If you still stop, say which calls were refused. The runner also lists them in its comment.
+Send one command per call: a call with `&&`, `;`, `|`, `$(...)`, a glob or a heredoc is the one most
+often refused, and each of its parts alone is usually allowed. Never write "Bash is denied" as the
+reason to stop: only that call was refused, and the shell works. If some of your shell calls ran,
+the runner does not accept that stop; it continues your run once, with the refused calls named, and
+your uncommitted work is still in the worktree. Commit early, so a stop loses less.
+
+If you still stop, say which calls were refused. The runner lists them in its comment, together
+with your uncommitted diff.
 
 ## What to do
 

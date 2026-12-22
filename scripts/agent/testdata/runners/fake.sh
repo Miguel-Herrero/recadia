@@ -53,6 +53,25 @@ case "$mode" in
     # Stops after the harness refused two calls.
     final="STOPPED: every way to run the evidence was refused."
     refused_json='["kubectl get pods -n recadia && echo done", "curl -sO https://example.invalid/tool.tgz"]' ;;
+  bash-denied)
+    # Gives up after one refused call, with an edit not committed. Told on the second run that the
+    # shell works, it finishes.
+    if grep -q '^# Your run was not finished' "$PROMPT_FILE"; then
+      cp "$PROMPT_FILE" "$RUN_DIR/seen-prompt.md"
+      git add -A && git commit --quiet -m "feat: finish after the refusal"
+      final=$'## What and why\nFinished after one refused call.\n\n## How it was verified\n- `make evidence AC=fixture-one`: PASS\n\n## Post-deploy prediction\nNo runtime change.\n\n## Risk\nLow.'
+      shell_calls=2
+    else
+      echo "half done" >edit.txt
+      final="STOPPED: Bash is denied in this session."
+      refused_json='["ls services/city-view/cmd/*; grep -rn foo . ; sed -n 1,5p x"]'
+      shell_calls=5
+    fi ;;
+  bash-denied-all)
+    echo "half done" >edit.txt
+    final="STOPPED: Bash is denied in this session."
+    refused_json='["python3 - <<EOF\nprint(1)\nEOF", "ls *"]'
+    shell_calls=2 ;;
   keep-decisions)
     if grep -q '^# Continue your pull request' "$PROMPT_FILE"; then
       echo fixed >fix.txt && git add fix.txt && git commit --quiet -m "fix: keep decisions"
@@ -84,5 +103,5 @@ case "$mode" in
     echo hi >hi.txt && git add hi.txt && git commit --quiet -m $'docs: add hi\n\nCo-Authored-By: Some Model <model@example.invalid>'
     final="## What and why"$'\n'"Adds hi." ;;
 esac
-jq -n --arg final "$final" --argjson refused "${refused_json:-[]}" '{harness: "fake", harness_version: "0", models_used: ["fake-model"],
-  cost_usd: 0, input_tokens: 10, output_tokens: 5, turns: 1, final_message: $final, refused_calls: $refused}' >"$RUN_DIR/runner.json"
+jq -n --arg final "$final" --argjson refused "${refused_json:-[]}" --argjson shell "${shell_calls:-0}" '{harness: "fake", harness_version: "0", models_used: ["fake-model"],
+  cost_usd: 0, input_tokens: 10, output_tokens: 5, turns: 1, final_message: $final, refused_calls: $refused, shell_calls: $shell}' >"$RUN_DIR/runner.json"

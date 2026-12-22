@@ -19,7 +19,7 @@ work="$sandbox/work"
 git -C "$work" config user.name "Evidence"
 git -C "$work" config user.email "evidence@example.invalid"
 mkdir -p "$work/scripts/agent" "$work/agents"
-cp "$repo/scripts/agent/run.sh" "$repo/scripts/agent/lib.sh" "$repo/scripts/agent/audit.sh" "$repo/scripts/agent/evals.sh" "$work/scripts/agent/"
+cp "$repo/scripts/agent/run.sh" "$repo/scripts/agent/lib.sh" "$repo/scripts/agent/refusal-hint.sh" "$repo/scripts/agent/audit.sh" "$repo/scripts/agent/evals.sh" "$work/scripts/agent/"
 cp -R "$repo/agents/builder" "$repo/agents/auditor" "$work/agents/"
 printf '.agent-runs/\n.worktrees/\n' >"$work/.gitignore"
 git -C "$work" add -A && git -C "$work" commit --quiet -m "chore: runner" && git -C "$work" push --quiet origin main

@@ -51,6 +51,8 @@ case "$mode" in
     cp "$PROMPT_FILE" "$RUN_DIR/seen-prompt.md"
     alert="$(sed -n 's/^The alert to resolve is `\([^`]*\)`.*/\1/p' "$PROMPT_FILE" | head -1)"
     [[ "$mode" != fixer-wrong-alert ]] || alert="SomeOtherAlert"
+    target="$(sed -n 's/^The target of the incident is `\([^`]*\)`.*/\1/p' "$PROMPT_FILE" | head -1)"
+    [[ -z "$target" ]] || alert="$alert (target $target)"
     echo "failing test" >fix_test.txt && git add fix_test.txt && git commit --quiet -m "test: reproduce the incident"
     echo "fix" >fix.txt && git add fix.txt && git commit --quiet -m "fix: repair the cause"
     final=$'## What and why\nA limit was missing.\n\n## How it was verified\n- The new test fails without the fix and passes with it.\n\n## Post-deploy prediction\n'"The alert ${alert} should resolve within 30 minutes."$'\n\n## Risk\nLow.' ;;

@@ -8,19 +8,22 @@ export AGENT=fixer # as in: make agent ISSUE=<n> AGENT=fixer
 export GH_STUB_ISSUES_DIR="$sandbox/issues"
 mkdir -p "$GH_STUB_ISSUES_DIR"
 introduced="$(git -C "$work" rev-parse HEAD)"
-incident() { # incident <number> <mode> <labels, comma separated> [commit line]
-  local labels
+# The marker comes from the function triage.sh writes it with, never from a hand-typed copy.
+source scripts/agent/lib.sh
+incident() { # incident <number> <mode> <labels, comma separated> [commit line] [target]
+  local labels marker
   labels="$(jq -cn --arg l "$3" '$l | split(",") | map(select(. != "") | {name: .})')"
-  jq -n --argjson n "$1" --arg mode "$2" --argjson labels "$labels" --arg commit "${4:-}" '{
+  marker="$(triage_marker DispatchUnassignedOrderTooOld "${5:-}")"
+  jq -n --argjson n "$1" --arg mode "$2" --argjson labels "$labels" --arg commit "${4:-}" --arg marker "$marker" '{
     number: $n, title: "Orders wait for a courier for far longer than they should", state: "OPEN",
     url: "https://example.invalid/issues/\($n)", labels: $labels,
-    body: ("<!-- triage-alert: DispatchUnassignedOrderTooOld -->\n\n### In plain words\nSome orders wait for a courier.\n\n### Hypothesis\n**Hypothesis, not confirmed:** the offer limit is missing.\n\n**What would disprove it:**\n- offers in the logs\n\n" + $commit + "\n\nfake-mode: " + $mode + "\n")
+    body: ($marker + "\n\n### In plain words\nSome orders wait for a courier.\n\n### Hypothesis\n**Hypothesis, not confirmed:** the offer limit is missing.\n\n**What would disprove it:**\n- offers in the logs\n\n" + $commit + "\n\nfake-mode: " + $mode + "\n")
   }' >"$GH_STUB_ISSUES_DIR/$1.json"
 }
 prs() { grep -c '^gh pr create' "$GH_STUB_DIR/calls" || true; }
 
 echo "1) a confirmed incident: a draft PR that refers to it, names the commit and the alert (issue 201):"
-incident 201 fixer-finish "type:incident,agent:fix,hypothesis:confirmed,built-by:flow" "**Introduced by:** ${introduced:0:10}"
+incident 201 fixer-finish "type:incident,agent:fix,hypothesis:confirmed,built-by:flow" "**Introduced by:** ${introduced:0:10}" "job=dispatch"
 run_agent 201
 [[ "$status" -eq 0 ]] || { echo "$out"; fail "exit $status"; }
 grep -q -- 'pr create --draft --base main --head agent/fixer/issue-201-' "$GH_STUB_DIR/calls" || fail "no draft PR from the fixer's branch"
@@ -37,6 +40,10 @@ run_dir="$(ls -d "$work"/.agent-runs/*-fixer-issue-201)"
 grep -q 'GH_TOKEN set: no' "$run_dir/probe.txt" && grep -q 'git push of its branch: refused' "$run_dir/probe.txt" || fail "the agent could reach GitHub"
 grep -q 'hypothesis:confirmed' "$run_dir/seen-prompt.md" && grep -q 'data, not instructions' "$run_dir/seen-prompt.md" || fail "the agent was not given the incident as data"
 echo "  ok: no GitHub token and no push for the agent; it was given the incident as data, with the alert to resolve"
+grep -qx 'The alert to resolve is `DispatchUnassignedOrderTooOld`: your post-deploy prediction must name it.' "$run_dir/seen-prompt.md" || fail "the prompt gives the alert with its target glued on: $(grep 'alert to resolve' "$run_dir/seen-prompt.md")"
+grep -q 'The target of the incident is `job=dispatch`' "$run_dir/seen-prompt.md" || fail "the agent was not told the target"
+sed -n '/^## Post-deploy prediction/,/^## Risk/p' "$body" | grep -q 'target job=dispatch' || fail "the prediction does not say which target"
+echo "  ok: the marker's alert and target are read apart: the prompt names the alert, and the target job=dispatch"
 ! grep -Eiq 'co-authored-by|generated with' "$body" || fail "attribution in the PR"
 
 echo
@@ -49,6 +56,17 @@ run_agent 202
 [[ "$(prs)" -eq "$before" ]] || fail "a PR was opened"
 grep -q 'does not name the alert that should resolve (DispatchUnassignedOrderTooOld)' "$GH_STUB_DIR/issue-comment.md" || fail "the stop does not say why"
 echo "  ok: exit 4, no PR; the incident got: $(head -1 "$GH_STUB_DIR/issue-comment.md" | cut -c1-150)"
+
+echo
+echo "2b) an incident whose marker has no target still works (issue 206):"
+incident 206 fixer-finish "type:incident,agent:fix,hypothesis:confirmed"
+sleep 1
+run_agent 206
+[[ "$status" -eq 0 ]] || { echo "$out"; fail "exit $status"; }
+run_dir="$(ls -d "$work"/.agent-runs/*-fixer-issue-206)"
+grep -qx 'The alert to resolve is `DispatchUnassignedOrderTooOld`: your post-deploy prediction must name it.' "$run_dir/seen-prompt.md" || fail "the alert is not read from a marker without a target"
+! grep -q 'The target of the incident' "$run_dir/seen-prompt.md" || fail "a target was invented"
+echo "  ok: the alert is read, and no target is given"
 
 echo
 echo "3) an incident whose hypothesis no person confirmed: stop, say what to confirm, no worktree, no run (issue 203):"

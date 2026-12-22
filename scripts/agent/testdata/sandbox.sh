@@ -20,7 +20,7 @@ git -C "$work" config user.name "Evidence"
 git -C "$work" config user.email "evidence@example.invalid"
 mkdir -p "$work/scripts/agent" "$work/agents"
 cp "$repo/scripts/agent/run.sh" "$repo/scripts/agent/lib.sh" "$repo/scripts/agent/refusal-hint.sh" "$repo/scripts/agent/audit.sh" "$repo/scripts/agent/evals.sh" "$repo/scripts/agent/triage.sh" "$work/scripts/agent/"
-cp -R "$repo/agents/builder" "$repo/agents/auditor" "$repo/agents/triage" "$work/agents/"
+cp -R "$repo/agents/builder" "$repo/agents/auditor" "$repo/agents/triage" "$repo/agents/fixer" "$work/agents/"
 printf '.agent-runs/\n.worktrees/\n' >"$work/.gitignore"
 git -C "$work" add -A && git -C "$work" commit --quiet -m "chore: runner" && git -C "$work" push --quiet origin main
 make --no-print-directory "$repo/bin/agentcontract" >/dev/null
@@ -29,6 +29,7 @@ export AGENT_RUNNERS="$repo/scripts/agent/testdata/runners"
 export AGENTCONTRACT="$repo/bin/agentcontract"
 export RUNNER=fake
 unset AGENT_TRIAGE_ENABLED GH_STUB_VAR_AGENT_TRIAGE_ENABLED TRIAGE_ALERTS_FILE TRIAGE_INJECT
+unset GH_STUB_ISSUES_DIR AGENT_FIXER_ENABLED GH_STUB_VAR_AGENT_FIXER_ENABLED
 unset AGENTS_ENABLED AGENT_BUILDER_ENABLED AGENT_AUDITOR_ENABLEDGH_STUB_VAR_AGENT_AUDITOR_ENABLEDGH_STUB_VAR_AGENTS_ENABLED GH_STUB_VAR_AGENT_BUILDER_ENABLED GH_STUB_UNREADABLE
 
 run_agent() { # run_agent <issue>; sets $status and $out

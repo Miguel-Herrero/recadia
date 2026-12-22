@@ -20,6 +20,7 @@ labels=(
   "agent:build|5319e7|To be picked up by the builder agent"
   "agent:triage|5319e7|To be picked up by the triage agent"
   "agent:fix|5319e7|To be picked up by the fix agent"
+  "hypothesis:confirmed|0e8a16|A person checked the incident's hypothesis and agrees: the fix agent may start"
   "epic:E0|ededed|Base platform"
   "epic:E1|ededed|Observability"
   "epic:E2|ededed|Safe deploys"

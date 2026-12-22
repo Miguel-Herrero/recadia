@@ -110,7 +110,7 @@ $(BIN)/agentcontract: $(shell find tools/agentcontract tools/cmd/agentcontract -
 agents-check: $(BIN)/agentcontract ## Check every agent contract in agents/
 	@$(BIN)/agentcontract check agents/*/agent.yaml && echo "agents: every contract is valid"
 
-agent: $(BIN)/agentcontract ## Run an agent: make agent ISSUE=<n> [PR=<n>] [BASE=<branch>] (builder), or make agent AGENT=auditor PR=<n> [ISSUE=<n>]; [RUNNER=claude-code] [MODEL=<id>]
+agent: $(BIN)/agentcontract ## Run an agent: make agent ISSUE=<n> [PR=<n>] [BASE=<branch>] (builder), make agent ISSUE=<n> AGENT=fixer (an incident), or make agent AGENT=auditor PR=<n> [ISSUE=<n>]; [RUNNER=claude-code] [MODEL=<id>]
 	@if [[ "$(AGENT)" == auditor ]]; then \
 		[[ -n "$(PR)" ]] || { echo "usage: make agent AGENT=auditor PR=<n>"; exit 2; }; \
 		ISSUE="$(ISSUE)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/audit.sh "$(PR)"; \

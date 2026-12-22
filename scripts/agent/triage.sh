@@ -99,12 +99,8 @@ fired_since="$(jq -r 'map(.startsAt) | min' <<<"$firing")"
 # 3. Is there already an open incident for this alert and target? The marker is written by this script
 #    only. An incident opened before targets existed carries the name only: it still counts, when none
 #    carries this target's marker, so it gets the comment and no duplicate is opened.
-if [[ -n "$target" ]]; then
-  marker="<!-- triage-alert: $alert target=$target -->"
-else
-  marker="<!-- triage-alert: $alert -->"
-fi
-legacy_marker="<!-- triage-alert: $alert -->"
+marker="$(triage_marker "$alert" "$target")"
+legacy_marker="$(triage_marker "$alert")"
 existing_number="" existing_body="" existing_url="" existing=""
 if [[ "$mode" == run ]]; then
   open_incidents="$(gh issue list --state open --label type:incident --limit 200 --json number,url,body)"

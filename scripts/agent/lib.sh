@@ -3,6 +3,23 @@
 # The caller defines log, gh, $upper (the agent name in capitals), $remote,
 # $run_dir, $worktree, $contract, $tool, $model and $AGENT_MAX_USD.
 
+# The marker the triage agent puts on an incident, one line: the alert, and the target when the alert
+# has one. triage.sh writes it, run.sh (the fixer) reads it: both through these functions.
+#   <!-- triage-alert: ServiceDown target=job=orders -->     <!-- triage-alert: SomeAlert -->
+triage_marker() { # triage_marker <alert> [target]
+  if [[ -n "${2:-}" ]]; then
+    printf '<!-- triage-alert: %s target=%s -->' "$1" "$2"
+  else
+    printf '<!-- triage-alert: %s -->' "$1"
+  fi
+}
+# The marker line of an issue body (stdin), without the comment delimiters; empty when there is none.
+triage_marker_text() { sed -n 's/^<!-- triage-alert: \(.*\) -->$/\1/p' | head -1; }
+# The alert's name: what comes before the first space.
+triage_marker_alert() { triage_marker_text | sed 's/ .*//'; }
+# The target (label=value,...): everything after " target="; empty when the alert has none.
+triage_marker_target() { triage_marker_text | sed -n 's/^[^ ]* target=//p'; }
+
 # The kill switch comes before anything else: no worktree, no branch, no runner.
 # Either place can pause agents; neither can override the other. An unset
 # variable means on; one that cannot be read means off.

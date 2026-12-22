@@ -148,6 +148,52 @@ Known limits: the Kubernetes server exists only in the pull request environment,
 agent reports it as not checked; the injected instruction reaches it through the alert's annotations, not through
 a log line; nothing starts triage from the alert route yet.
 
+## The fix agent
+
+```bash
+make agent ISSUE=<n> AGENT=fixer        # propose a repair for incident #<n>; opens a draft pull request
+```
+
+The fixer is the builder's runner with another contract (`agents/fixer/`): the same repository
+permissions, plus the observability server, and no access to orders or customers even masked. It writes
+a test that fails without the fix, repairs the cause, and refuses (`STOPPED:`) when the cause is not
+clear or the repair is a rollback or a data fix. It never deploys or merges: its pull request goes
+through the same review, risk label and canary as anyone's.
+
+1. **The incident must be offered and confirmed**, checked by the runner before any worktree or model:
+   - no `type:incident` label → refused, exit 2;
+   - no `agent:fix` label (nobody offered it to the fixer) → refused, exit 2;
+   - no `hypothesis:confirmed` label → **stop, exit 4**, with a comment on the incident that says what to
+     confirm. A person confirms by adding that label after checking the hypothesis and what would
+     disprove it; they may write the cause in a comment (see "Answering a stop" below).
+2. **The pull request is linked to the incident in a form the metrics count.** The runner adds an
+   `## Incident` section with the line `Fixes incident: #<n> (<url>)` (a metric reads that line, and the
+   branch `agent/fixer/issue-<n>-…`). **It has no closing keyword**: merging the fix does not close the
+   incident. The incident stays open until the alert has resolved after the deploy, and a person checks that
+   and closes it. (`Fixes incident: #<n>` is not a closing reference: GitHub needs the number right after the
+   keyword.) The runner still finds an existing pull request for the incident through that line, so a second
+   run on the same incident is refused, and the auditor finds the incident from the branch name. If the
+   incident has a line `Introduced by: <sha>` (a commit this repository has), the runner copies it too;
+   otherwise the agent may name the commit it found in "What and why".
+3. **The prediction names the alert.** When the incident came from the triage agent it carries the alert's
+   name; a description whose post-deploy prediction does not contain it is not published (exit 4, as an
+   incomplete description). The instructions ask for a checkable `prediction` line on `ALERTS{…}`.
+
+**Answering a stop.** When the fixer stops because the incident leaves a choice open (several possible
+repairs, a limit's value), answer with a **comment on the incident** and run the fixer again. The runner
+passes the incident's comments to the agent, after the incident's text, with author and date, as the
+confirmation and decisions of the people responsible. Only comments by people who can write to the
+repository (`authorAssociation` OWNER, MEMBER or COLLABORATOR) are passed on: the repository is public, so a
+comment by anybody else is never given to the agent, and the run log says how many were left out. The
+runner's own stop comments (`**Agent run**` and the unconfirmed-hypothesis comment) are left out too.
+Comments do not widen the agent's permissions: it still cannot deploy, merge or run a data fix.
+
+Known limits: the agent's claim that its test fails without the fix is read from its description and
+transcript, not proven by the runner; an incident opened by hand has no alert marker, so the alert is only
+asked for, not checked; `hypothesis:confirmed` can be added by anyone who can label issues, and nothing
+starts the fixer from the label yet. `make evidence AC=m4-fixer-contract` and
+`make evidence AC=m4-fixer-dry-run` check the rest with a stubbed harness.
+
 ## Contracts
 
 Each agent is `agents/<name>/agent.yaml` plus its instructions ([ADR 0003](../adr/0003-model-agnostic-agents.md)).

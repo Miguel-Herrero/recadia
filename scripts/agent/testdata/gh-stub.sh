@@ -10,12 +10,21 @@ case "$1 $2" in
     var="GH_STUB_VAR_$3"
     if [[ -n "${GH_STUB_UNREADABLE:-}" ]]; then echo "HTTP 401: Bad credentials" >&2; exit 1; fi
     if [[ -n "${!var:-}" ]]; then echo "${!var}"; else echo "variable $3 was not found" >&2; exit 1; fi ;;
-  "issue view") cat "$here/issues/$3.json" ;;
-  "pr list") echo "${GH_STUB_OPEN_PR:-}" ;;
+  "issue view")
+    # An evidence may generate its own issue (GH_STUB_ISSUES_DIR) when the fixture needs a value of the sandbox.
+    if [[ -f "${GH_STUB_ISSUES_DIR:-/nonexistent}/$3.json" ]]; then cat "$GH_STUB_ISSUES_DIR/$3.json"; else cat "$here/issues/$3.json"; fi ;;
+  "pr list")
+    echo "${GH_STUB_OPEN_PR:-}"
+    # The pull requests this stub opened are open too; the caller's --jq filter is applied to them, as gh would.
+    if [[ -s "$GH_STUB_DIR/open-prs.json" ]]; then
+      jqf="" prev=""
+      for a in "$@"; do [[ "$prev" == --jq ]] && jqf="$a"; prev="$a"; done
+      jq -r "${jqf:-.[].url}" "$GH_STUB_DIR/open-prs.json"
+    fi ;;
   "pr view")
     jq -n --arg head "$GH_STUB_PR_HEAD" --argjson n "$3" '{number: $n, state: "OPEN", headRefName: $head,
       url: "https://example.invalid/pull/\($n)", body: ($ENV.GH_STUB_PR_BODY // "## What and why\nFirst version."),
-      baseRefName: "main", closingIssuesReferences: [{number: ($ENV.GH_STUB_PR_ISSUE // "105" | tonumber)}],
+      baseRefName: "main", closingIssuesReferences: (if $ENV.GH_STUB_PR_ISSUE == "none" then [] else [{number: ($ENV.GH_STUB_PR_ISSUE // "105" | tonumber)}] end),
       comments: [{author: {login: "reviewer"}, body: "Please also cover the empty case."},
                  {author: {login: "runner"}, body: "**Agent run** `x`"}]}' ;;
   "run list") echo "${GH_STUB_FAILED_RUN:-}" ;;
@@ -23,6 +32,12 @@ case "$1 $2" in
   "pr edit") cp "$(body_file "$@")" "$GH_STUB_DIR/pr-edit-body.md" ;;
   "pr create")
     cp "$(body_file "$@")" "$GH_STUB_DIR/pr-body.md"
+    if [[ -n "${GH_STUB_TRACK_PRS:-}" ]]; then # opt in: most evidence reruns an issue and expects no open PR
+      [[ -s "$GH_STUB_DIR/open-prs.json" ]] || echo '[]' >"$GH_STUB_DIR/open-prs.json"
+      jq --rawfile body "$GH_STUB_DIR/pr-body.md" '. + [{url: "https://example.invalid/pull/900", body: $body}]' \
+        "$GH_STUB_DIR/open-prs.json" >"$GH_STUB_DIR/open-prs.tmp"
+      mv "$GH_STUB_DIR/open-prs.tmp" "$GH_STUB_DIR/open-prs.json"
+    fi
     echo "https://example.invalid/pull/900" ;;
   "pr comment")
     cp "$(body_file "$@")" "$GH_STUB_DIR/pr-comment.md"

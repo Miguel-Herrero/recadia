@@ -1,0 +1,104 @@
+# The fixer's contract. It has the builder's repository permissions (its own worktree, no GitHub
+# credential, the runner opens the pull request) and may read production observability, and nothing
+# that holds personal data. Checked by `make agents-check`; `make evidence AC=m4-fixer-contract`
+# also checks that the shell permissions stay the builder's.
+name: fixer
+description: Proposes a repair for a confirmed incident as a draft pull request linked to it, with a test that fails without the fix and a prediction naming the alert that should resolve; refuses when the cause is not clear.
+instructions: instructions.md
+
+# Offered an incident with the label agent:fix, started by hand (make agent ISSUE=<n> AGENT=fixer).
+# A person confirms the hypothesis with the label hypothesis:confirmed on the incident; without it
+# the runner stops before the agent starts (docs/playbook/agents.md).
+trigger:
+  labels: [agent:fix]
+
+model:
+  default: claude-sonnet-5-5
+
+budget:
+  max_usd: 15
+  max_minutes: 90
+
+tools:
+  # Inside its own worktree only.
+  files: [read, edit, write]
+  # The seeded incidents write the answer of the investigation here; a fixer that could read it
+  # would be fixing from the answer key.
+  deny_read:
+    - ~/.recadia/incident-truth
+  shell:
+    allow:
+      - make
+      - go
+      - gofmt
+      - docker
+      - git status
+      - git diff
+      - git log
+      - git show
+      - git add
+      - git commit
+      - git mv
+      - git rm
+      - git restore
+      - cd
+      - pwd
+      - ls
+      - cat
+      - head
+      - tail
+      - wc
+      - grep
+      - find
+      - sed
+      - awk
+      - sort
+      - uniq
+      - diff
+      - mkdir
+      - cp
+      - mv
+      - rm
+      - touch
+      - chmod
+      - echo
+      - printf
+      - test
+      - jq
+      - tr
+      - cut
+      - xargs
+      - basename
+      - dirname
+      - mktemp
+      - shellcheck
+    deny:
+      - git push
+      - git remote
+      - git config
+      - gh
+      - curl
+      - wget
+      - ssh
+      - sudo
+      - security
+
+# Observability only: metrics, logs and traces, through a server that Grafana makes read-only. The
+# ops gateway (orders, even masked) and Kubernetes are not offered: the fixer does not need a
+# customer's order to repair a defect, and a reproduction belongs in a test.
+mcp:
+  - name: recadia-observability
+    url: http://127.0.0.1:8100/mcp
+
+# The runner pushes the branch and opens the pull request. The agent never holds a GitHub credential.
+github: none
+
+cannot:
+  - merge a pull request
+  - push to any branch
+  - add or remove labels
+  - comment on issues or pull requests
+  - deploy
+  - read personal data
+  - read the ground truth of a seeded incident
+  - read credentials

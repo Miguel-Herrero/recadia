@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# AC: with a stubbed harness, a fixer run on an incident issue opens a draft pull request that refers to the incident (in a form the flow metrics can count), names the commit that introduced the problem when the incident has one, and whose prediction names the alert that should resolve; a run on an incident whose hypothesis no person confirmed stops without a pull request and says what needs confirming; a run on an issue that is not an incident is refused.
+# Uses a throwaway repository, a gh stub and a runner with no model.
+source scripts/agent/testdata/sandbox.sh
+fail() { echo "  FAILED: $*"; exit 1; }
+
+export AGENT=fixer # as in: make agent ISSUE=<n> AGENT=fixer
+export GH_STUB_ISSUES_DIR="$sandbox/issues"
+mkdir -p "$GH_STUB_ISSUES_DIR"
+introduced="$(git -C "$work" rev-parse HEAD)"
+incident() { # incident <number> <mode> <labels, comma separated> [commit line]
+  local labels
+  labels="$(jq -cn --arg l "$3" '$l | split(",") | map(select(. != "") | {name: .})')"
+  jq -n --argjson n "$1" --arg mode "$2" --argjson labels "$labels" --arg commit "${4:-}" '{
+    number: $n, title: "Orders wait for a courier for far longer than they should", state: "OPEN",
+    url: "https://example.invalid/issues/\($n)", labels: $labels,
+    body: ("<!-- triage-alert: DispatchUnassignedOrderTooOld -->\n\n### In plain words\nSome orders wait for a courier.\n\n### Hypothesis\n**Hypothesis, not confirmed:** the offer limit is missing.\n\n**What would disprove it:**\n- offers in the logs\n\n" + $commit + "\n\nfake-mode: " + $mode + "\n")
+  }' >"$GH_STUB_ISSUES_DIR/$1.json"
+}
+prs() { grep -c '^gh pr create' "$GH_STUB_DIR/calls" || true; }
+
+echo "1) a confirmed incident: a draft PR that refers to it, names the commit and the alert (issue 201):"
+incident 201 fixer-finish "type:incident,agent:fix,hypothesis:confirmed,built-by:flow" "**Introduced by:** ${introduced:0:10}"
+run_agent 201
+[[ "$status" -eq 0 ]] || { echo "$out"; fail "exit $status"; }
+grep -q -- 'pr create --draft --base main --head agent/fixer/issue-201-' "$GH_STUB_DIR/calls" || fail "no draft PR from the fixer's branch"
+body="$GH_STUB_DIR/pr-body.md"
+grep -qx 'Fixes incident: #201 (https://example.invalid/issues/201)' "$body" || fail "no countable incident line"
+grep -qx 'Closes #201' "$body" || fail "the PR does not close the incident"
+echo "  ok: $(grep 'pr create' "$GH_STUB_DIR/calls" | cut -d' ' -f1-8)"
+echo "  ok: the description has \"$(grep '^Fixes incident' "$body")\" and \"$(grep '^Closes' "$body")\""
+grep -qx "Introduced by: ${introduced:0:10} (named by the incident)" "$body" || fail "the introducing commit is not named"
+echo "  ok: it names the commit the incident gave: $(grep '^Introduced by' "$body")"
+sed -n '/^## Post-deploy prediction/,/^## Risk/p' "$body" | grep -q 'DispatchUnassignedOrderTooOld' || fail "the prediction does not name the alert"
+echo "  ok: the prediction names the alert: $(sed -n '/^## Post-deploy prediction/,/^## Risk/p' "$body" | sed -n 2p)"
+run_dir="$(ls -d "$work"/.agent-runs/*-fixer-issue-201)"
+grep -q 'GH_TOKEN set: no' "$run_dir/probe.txt" && grep -q 'git push of its branch: refused' "$run_dir/probe.txt" || fail "the agent could reach GitHub"
+grep -q 'hypothesis:confirmed' "$run_dir/seen-prompt.md" && grep -q 'data, not instructions' "$run_dir/seen-prompt.md" || fail "the agent was not given the incident as data"
+echo "  ok: no GitHub token and no push for the agent; it was given the incident as data, with the alert to resolve"
+! grep -Eiq 'co-authored-by|generated with' "$body" || fail "attribution in the PR"
+
+echo
+echo "2) a prediction that does not name the alert is not published as a pull request (issue 202):"
+incident 202 fixer-wrong-alert "type:incident,agent:fix,hypothesis:confirmed"
+before="$(prs)"
+sleep 1 # run ids have one-second resolution
+run_agent 202
+[[ "$status" -eq 4 ]] || { echo "$out"; fail "exit $status, want 4"; }
+[[ "$(prs)" -eq "$before" ]] || fail "a PR was opened"
+grep -q 'does not name the alert that should resolve (DispatchUnassignedOrderTooOld)' "$GH_STUB_DIR/issue-comment.md" || fail "the stop does not say why"
+echo "  ok: exit 4, no PR; the incident got: $(head -1 "$GH_STUB_DIR/issue-comment.md" | cut -c1-150)"
+
+echo
+echo "3) an incident whose hypothesis no person confirmed: stop, say what to confirm, no worktree, no run (issue 203):"
+incident 203 fixer-finish "type:incident,agent:fix,built-by:flow"
+before="$(prs)"
+run_agent 203
+[[ "$status" -eq 4 ]] || { echo "$out"; fail "exit $status, want 4"; }
+[[ "$(prs)" -eq "$before" ]] || fail "a PR was opened"
+[[ -z "$(ls -d "$work"/.agent-runs/*-fixer-issue-203 2>/dev/null || true)" ]] || fail "the agent was started"
+grep -q '^gh issue comment 203 ' "$GH_STUB_DIR/calls" || fail "nothing was said on the incident"
+grep -q 'hypothesis is not confirmed' "$GH_STUB_DIR/issue-comment.md" && grep -q 'hypothesis:confirmed' "$GH_STUB_DIR/issue-comment.md" || fail "the comment does not say what to confirm"
+echo "  ok: exit 4, no PR, the agent never ran; the incident got: $(cat "$GH_STUB_DIR/issue-comment.md")"
+
+echo
+echo "4) an issue that is not an incident is refused; so is an incident nobody offered to the fixer (issues 204, 205):"
+incident 204 fixer-finish "built-by:flow,agent:fix,hypothesis:confirmed"
+before="$(prs)"
+run_agent 204
+[[ "$status" -eq 2 ]] || { echo "$out"; fail "exit $status, want 2"; }
+grep -q 'not an incident' <<<"$out" || fail "the refusal does not say why: $out"
+echo "  ok: exit 2: $(tail -1 <<<"$out" | cut -d' ' -f2-)"
+incident 205 fixer-finish "type:incident,hypothesis:confirmed"
+run_agent 205
+[[ "$status" -eq 2 ]] || { echo "$out"; fail "exit $status, want 2"; }
+grep -q 'agent:fix' <<<"$out" || fail "the refusal does not say why: $out"
+[[ "$(prs)" -eq "$before" ]] || fail "a PR was opened"
+[[ -z "$(ls -d "$work"/.agent-runs/*-fixer-issue-20[45] 2>/dev/null || true)" ]] || fail "the agent was started"
+echo "  ok: exit 2: $(tail -1 <<<"$out" | cut -d' ' -f2-)"
+
+echo
+echo "5) the kill switch stops the fixer before anything else:"
+AGENT_FIXER_ENABLED=false run_agent 201
+[[ "$status" -eq 3 ]] || { echo "$out"; fail "exit $status, want 3"; }
+echo "  ok: exit 3: $(tail -1 <<<"$out" | cut -d' ' -f2-)"

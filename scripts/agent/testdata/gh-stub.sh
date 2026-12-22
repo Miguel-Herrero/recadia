@@ -10,7 +10,9 @@ case "$1 $2" in
     var="GH_STUB_VAR_$3"
     if [[ -n "${GH_STUB_UNREADABLE:-}" ]]; then echo "HTTP 401: Bad credentials" >&2; exit 1; fi
     if [[ -n "${!var:-}" ]]; then echo "${!var}"; else echo "variable $3 was not found" >&2; exit 1; fi ;;
-  "issue view") cat "$here/issues/$3.json" ;;
+  "issue view")
+    # An evidence may generate its own issue (GH_STUB_ISSUES_DIR) when the fixture needs a value of the sandbox.
+    if [[ -f "${GH_STUB_ISSUES_DIR:-/nonexistent}/$3.json" ]]; then cat "$GH_STUB_ISSUES_DIR/$3.json"; else cat "$here/issues/$3.json"; fi ;;
   "pr list") echo "${GH_STUB_OPEN_PR:-}" ;;
   "pr view")
     jq -n --arg head "$GH_STUB_PR_HEAD" --argjson n "$3" '{number: $n, state: "OPEN", headRefName: $head,

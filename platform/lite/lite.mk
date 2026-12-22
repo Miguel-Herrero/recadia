@@ -25,7 +25,8 @@ up-lite: docker-check $(PROMTOOL) $(ATLAS)
 	@platform/lite/build.sh
 	@# ServiceDown is switched on once the services run, also when they failed to start: then it reports them.
 	@set -a; source $(ENV_FILE); source $(ROOT)/platform/lite/.state/obs-mcp.env; set +a; \
-	  $(COMPOSE) up -d --wait --wait-timeout 300; status=$$?; \
+	  status=0; \
+	  $(COMPOSE) up -d --wait --wait-timeout 300 || status=$$?; \
 	  platform/lite/service-down-gate.sh arm || status=1; \
 	  exit $$status
 	@set -a; source $(ENV_FILE); set +a; platform/lite/rules-check.sh

@@ -3,9 +3,13 @@
 set -euo pipefail
 source scripts/lib/lite-prometheus.sh
 blocker=""
+# Whatever happens, the port blocker goes away and the stack is deleted, so the next evidence starts clean.
 cleanup() {
-  [[ -z "$blocker" ]] || kill "$blocker" 2>/dev/null || true
-  lite_compose start city-view >/dev/null 2>&1 || true
+  if [[ -n "$blocker" ]]; then
+    kill "$blocker" 2>/dev/null || true
+    wait "$blocker" 2>/dev/null || true
+  fi
+  make --no-print-directory reset >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -82,7 +86,7 @@ echo "  every expected service sends target_info: $(echo $expected)"
 echo
 echo "2) a service stopped after start-up fires within the current limit (3 minutes of silence plus evaluation):"
 lite_compose stop orders >/dev/null
-wait_for "ServiceDown fires for orders" 330 orders_firing
+wait_for "ServiceDown fires for orders" 330 orders_firing || { show; exit 1; }
 show
 lite_compose start orders >/dev/null
 wait_for "ServiceDown for orders resolves" 330 orders_quiet
@@ -104,9 +108,8 @@ if make --no-print-directory up; then
   echo "  FAILED: make up succeeded although city-view could not start"; exit 1
 fi
 echo "  make up failed, as it should; the services that could start are reporting"
-wait_for "ServiceDown fires for city-view" 180 city_view_firing
+wait_for "ServiceDown fires for city-view" 330 city_view_firing || { show; exit 1; }
 show
 others=$(firing_jobs | tr ' ' '\n' | grep -vx city-view || true)
 [[ -z "$others" ]] || { echo "  FAILED: ServiceDown also fires for: $others"; exit 1; }
 echo "  ServiceDown fires for city-view only"
-kill "$blocker" 2>/dev/null || true; blocker=""

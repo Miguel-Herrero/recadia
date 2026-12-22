@@ -95,6 +95,7 @@ nav:
       - Review lessons: reference/review-lessons.md
   - Journal:
       - About: journal/README.md
+      - "2026-12-22: M4 retrospective": journal/2026-12-22-m4-retrospective.md
       - "2026-12-20: M1 hand vs flow": journal/2026-12-20-m1-hand-vs-flow.md
       - "2026-12-20: M0 retrospective": journal/2026-12-20-m0-retrospective.md
       - "2026-12-19: Repository foundations": journal/2026-12-19-repository-foundations.md

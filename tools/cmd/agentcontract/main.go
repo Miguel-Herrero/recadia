@@ -40,6 +40,13 @@ func main() {
 		if err := enc.Encode(c.ClaudeSettings()); err != nil {
 			fail(err)
 		}
+	case "claude-mcp":
+		c := valid(os.Args[2])
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(c.ClaudeMCP()); err != nil {
+			fail(err)
+		}
 	default:
 		usage()
 	}
@@ -67,6 +74,6 @@ func fail(err error) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: agentcontract check CONTRACT... | env CONTRACT | claude-settings CONTRACT")
+	fmt.Fprintln(os.Stderr, "usage: agentcontract check CONTRACT... | env CONTRACT | claude-settings CONTRACT | claude-mcp CONTRACT")
 	os.Exit(2)
 }

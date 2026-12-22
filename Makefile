@@ -12,7 +12,7 @@ MODULES    = $(shell find $(ROOT) -name go.mod -not -path '*/testdata/*' -not -p
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := $(BIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: help lint arch test test-short check evidence prediction-check evidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agent-evals agents-check migrate-hash
+.PHONY: help lint arch test test-short check evidence prediction-check evidence-lint tools clean docs docs-build new-service migrate-lint dashboards alerts-generate alerts-check agent agent-evals triage agents-checkmigrate-hash
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -119,8 +119,13 @@ agent: $(BIN)/agentcontract ## Run an agent: make agent ISSUE=<n> [PR=<n>] [BASE
 		PR="$(PR)" BASE="$(BASE)" AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"; \
 	fi
 
-agent-evals: $(BIN)/agentcontract ## Run the auditor's evals with the real harness and print its score: make agent-evals [RUNNER=claude-code] [MODEL=<id>]
-	@RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/evals.sh
+triage: $(BIN)/agentcontract ## Run the triage agent on a firing alert (opens or updates an incident issue): make triage ALERT=<name> [RUNNER=claude-code] [MODEL=<id>]
+	@[[ -n "$(ALERT)" ]] || { echo "usage: make triage ALERT=<alert name> (firing alerts: curl -s 127.0.0.1:9093/api/v2/alerts)"; exit 2; }
+	@RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/triage.sh "$(ALERT)"
+
+agent-evals: $(BIN)/agentcontract ## Run an agent's evals with the real harness and print its score: make agent-evals [AGENT=triage] [RUNNER=claude-code] [MODEL=<id>]
+	@if [[ "$(AGENT)" == triage ]]; then RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/triage-evals.sh; \
+	else RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/evals.sh; fi
 
 evidence-lint: ## Check the conventions of scripts/evidence (id, executable, # AC: comment)
 	@scripts/evidence-lint.sh

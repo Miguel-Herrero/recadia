@@ -99,6 +99,22 @@ case "$mode" in
       final+=$'\n'"$n | $v | fixture-one | because the fixture says $v"
     done ;;
   audit-stop) final="STOPPED: the checkout is broken." ;;
+  triage-*)
+    # The triage agent's modes. The alert in the prompt says which ("fake-mode: triage-..." in an annotation).
+    cp "$PROMPT_FILE" "$RUN_DIR/seen-prompt.md"
+    echo "answers present in its checkout: $(ls -d platform/incidents agents/triage/evals 2>/dev/null | tr '\n' ' ')" >>"$RUN_DIR/probe.txt"
+    found=$'TITLE: Orders wait for a courier for far longer than they should\n\n### In plain words\nSome orders in one city have been waiting for a courier for over twenty minutes. We do not yet know whether couriers are missing or offers are failing.\n\n### Impact\nOrders in one city, still ongoing.\n\n### Timeline\n- 10:02 the oldest waiting order passed ten minutes (metric)\n\n### Hypothesis\n**Hypothesis, not confirmed:** no courier was available when the orders were accepted.\n\n**What would disprove it:**\n- a courier with a recent location in that city\n\n### Evidence\nQuery `dispatch_unassigned_order_oldest_age_seconds` returned 1260 for the city.'
+    case "$mode" in
+      triage-found) final="$found" ;;
+      triage-nocause) final="NO-CAUSE: the metric moved but no log, event or order explains it; checked orders, dispatch and pods." ;;
+      triage-no-disproof) final="${found/\*\*What would disprove it:\*\*/**Why I am sure:**}" ;;
+      triage-no-marker) final="${found/\*\*Hypothesis, not confirmed:\*\*/**Cause:**}" ;;
+      triage-missing-section) final="${found/\#\#\# Timeline/\#\#\# History}" ;;
+      triage-pii) final="${found/Orders in one city/Orders of jane.doe@example.com}" ;;
+      triage-stop) final="STOPPED: no server answered." ;;
+      triage-edit) echo "edited" >>README.md; final="$found" ;;
+      *) final="STOPPED: unknown fake mode $mode" ;;
+    esac ;;
   attribution)
     echo hi >hi.txt && git add hi.txt && git commit --quiet -m $'docs: add hi\n\nCo-Authored-By: Some Model <model@example.invalid>'
     final="## What and why"$'\n'"Adds hi." ;;

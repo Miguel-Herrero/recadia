@@ -1,0 +1,62 @@
+# The triage agent's contract. It looks and writes a first account of a firing alert; it changes
+# nothing. It reads only through the three servers listed under `mcp` (each read-only on its own
+# side) and the repository's docs. Checked by `make agents-check`.
+name: triage
+description: Writes a first account of a firing alert (impact, timeline, a hypothesis that says what would disprove it) from metrics, logs, traces, Kubernetes state and masked order lookups, and changes nothing.
+instructions: instructions.md
+
+# Started by hand (make triage ALERT=<name>); nothing starts it from the alert route yet.
+trigger:
+  labels: []
+
+model:
+  default: claude-sonnet-5-5
+
+budget:
+  max_usd: 5
+  max_minutes: 30
+
+tools:
+  # Read only: no Edit, no Write. It reads the repository's docs and runbooks in a worktree.
+  files: [read]
+  # Paths no runner may let it read. The seeded incidents write their ground truth here (the
+  # answer of the investigation); an agent that could read it would score itself.
+  deny_read:
+    - ~/.recadia/incident-truth
+  shell:
+    # Nothing that reads or changes a file: it has the MCP servers for the city and `Read` for the docs.
+    allow:
+      - date
+    deny:
+      - git push
+      - git remote
+      - git config
+      - gh
+      - curl
+      - wget
+      - ssh
+      - sudo
+      - security
+
+# Every server answers read-only on its own side: Grafana refuses writes to its service account,
+# Kubernetes to the ServiceAccount's Role, and the ops gateway has no write operation, masks
+# personal data and records every call. The agent never holds a password for any of them.
+mcp:
+  - name: recadia-observability
+    url: http://127.0.0.1:8100/mcp
+  - name: recadia-k8s
+    url: http://127.0.0.1:8101/mcp
+  - name: recadia-ops
+    url: http://127.0.0.1:8085/mcp
+
+# The runner opens or updates the incident issue. The agent never holds a GitHub credential.
+github: none
+
+cannot:
+  - change code, data or configuration
+  - restart, scale, delete or patch anything in the city
+  - read personal data in clear (the ops gateway masks it; there is no way to ask for more)
+  - read the ground truth of a seeded incident
+  - open, edit, label or comment on issues or pull requests
+  - push to any branch
+  - read credentials

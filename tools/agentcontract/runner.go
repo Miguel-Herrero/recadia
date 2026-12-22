@@ -40,7 +40,15 @@ func (c *Contract) ClaudeSettings() map[string]any {
 	for _, cmd := range c.Tools.Shell.Allow {
 		allow = append(allow, "Bash("+cmd+" *)")
 	}
+	for _, m := range c.MCP {
+		// "mcp__<server>" allows every tool of that server.
+		allow = append(allow, "mcp__"+m.Name)
+	}
 	deny := []string{"WebFetch", "WebSearch"}
+	for _, p := range c.Tools.DenyRead {
+		// Read rules also cover Grep and Glob; the Bash rule catches the path in a command.
+		deny = append(deny, "Read("+p+")", "Read("+p+"/**)", "Bash(*"+p+"*)")
+	}
 	for _, cmd := range c.Tools.Shell.Deny {
 		deny = append(deny, "Bash("+cmd+" *)")
 	}
@@ -56,4 +64,13 @@ func (c *Contract) ClaudeSettings() map[string]any {
 		"includeCoAuthoredBy": false,
 		"attribution":         map[string]any{"commit": "", "pr": "", "sessionUrl": false},
 	}
+}
+
+// ClaudeMCP is the contract's MCP servers as a Claude Code --mcp-config file.
+func (c *Contract) ClaudeMCP() map[string]any {
+	servers := map[string]any{}
+	for _, m := range c.MCP {
+		servers[m.Name] = map[string]any{"type": "http", "url": m.URL}
+	}
+	return map[string]any{"mcpServers": servers}
 }

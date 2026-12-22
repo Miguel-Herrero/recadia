@@ -44,14 +44,17 @@ number in it, reached the ops gateway's logs in clear
 - **The Go build cache filled the laptop's disk** (27 GB), and some tests failed for lack of space
   while #97 was being built. It was emptied by hand; nothing prevents the next time.
 
-**Proposed changes.** None is accepted yet; each needs the maintainer's yes.
+**What changes.** The maintainer accepted all four.
 
-1. Run the auditor on every `risk:high` agent pull request before it is merged, and show its verdict
-   there. It starts by warning only, like every new check. #106 does the same for the fixer's own.
-2. Run all the evidence scripts on `main` every night, and open an issue when one fails.
-3. An agent, or an evaluation of one, is not done until it has run once with a real model. Add it to
-   the Definition of Done.
-4. Check free disk space before a builder run, and say what to clean.
+1. The auditor checks every `risk:high` agent pull request before it is merged, and its verdict shows
+   there. It starts by warning only, like every new check: [#108](https://github.com/Miguel-Herrero/recadia/issues/108).
+   #106 does the same for the fixer's own.
+2. All the evidence scripts run on `main` every night, and a failure opens an issue:
+   [#109](https://github.com/Miguel-Herrero/recadia/issues/109).
+3. An agent, or an evaluation of one, is not done until it has run once with a real model:
+   [#110](https://github.com/Miguel-Herrero/recadia/issues/110).
+4. An agent run checks the free disk space first, and says what to clean:
+   [#111](https://github.com/Miguel-Herrero/recadia/issues/111).
 
 **Limits.** The numbers come from the run records on one laptop and from GitHub. Refused calls count
 what the harness reported. "Found on the way" and "went wrong" are the coordinating agent's own

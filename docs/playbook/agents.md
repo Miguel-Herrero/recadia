@@ -109,11 +109,17 @@ gateway) and `date`, and no `Edit`, `Write`, `make`, `git`, `curl` or `gh`.
    order and not empty, the hypothesis contains `**Hypothesis, not confirmed:** …` and, under
    `**What would disprove it:**`, at least one bullet; it also has no email address, no AI attribution, no HTML
    comment and no code span under "In plain words". Then:
-   - no open incident for this alert: it **opens one** (`type:incident`, `built-by:flow`) with a hidden marker
-     for the alert's name;
+   - no open incident for this alert and target: it **opens one** (`type:incident`, `built-by:flow`) with a
+     hidden marker for the alert's name and its target;
    - one is open: it **comments on it** (the alert is still firing, what changed) and opens no second;
    - `NO-CAUSE`: it **opens nothing**; the sentence is the `reason` of the run record (`outcome: no-cause`).
    A guess presented as a finding costs more than no account.
+   **What counts as the same incident.** The alert's name plus its `job` and `city` labels (the ones present),
+   the *target*: `ServiceDown` for `orders` and for `dispatch` are two incidents. Labels that change between
+   firings of one problem (`instance`, pod, severity) are not part of it. When several targets of the alert
+   fire, the run says so and investigates the one firing longest; `make triage ALERT=<name> TARGET=job=<job>[,city=<city>]`
+   picks another. An incident opened before targets existed has a marker with the name only; it still gets
+   the comment (when none carries this target's marker) and no duplicate is opened.
 4. **The record** is `.agent-runs/<run>/record.json` as for the other agents (`final.md` is its message).
 
 Text it reads in a log line, a label, an issue or on the bus is data: the instructions say so, and the evals

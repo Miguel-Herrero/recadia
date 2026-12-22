@@ -3,7 +3,10 @@
 set -euo pipefail
 source scripts/lib/lite-prometheus.sh
 export COMPOSE_PROGRESS=plain
-probe=services/city-view/zz-idempotent-probe.txt
+# The probe must change the compiled binary, not only the build fingerprint: builds are reproducible
+# (#96), so a file that never reaches the image rebuilds to the same image ID and compose rightly
+# leaves the container alone. An init() that stores a fresh string in the environment is kept by the linker.
+probe=services/city-view/cmd/city-view/zz_idempotent_probe.go
 
 # The hypothesis behind issue #60: a cached rebuild of an unchanged service gives it a new image ID.
 # Always printed, pass or fail, and it never changes the result. It builds with the plain compose
@@ -75,10 +78,12 @@ echo "  every service reported Running"
 
 echo
 echo "3) a change to the source of city-view recreates city-view and only it:"
-echo "probe $RANDOM$RANDOM" >"$probe"
+printf 'package main\n\nimport "os"\n\nfunc init() {\n\t_ = os.Setenv("ZZ_IDEMPOTENT_PROBE", "%s%s")\n}\n' "$RANDOM" "$RANDOM" >"$probe"
 before="$after"
+echo "  city-view image before: $(awk '$1 == "city-view" {print $3}' <<<"$before")"
 make --no-print-directory up >"$out" 2>&1 || { cat "$out"; exit 1; }
 after="$(snapshot)"
+echo "  city-view image after:  $(awk '$1 == "city-view" {print $3}' <<<"$after")"
 changed="$(recreated "$before" "$after" | tr '\n' ' ')"
 [[ "$changed" == "city-view " ]] || { echo "  FAILED: recreated: '${changed}', expected only city-view"; explain "$before" "$after" /dev/null; sed 's/^/    /' "$out"; exit 1; }
 echo "  recreated: $changed"

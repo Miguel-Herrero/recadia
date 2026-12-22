@@ -1,0 +1,40 @@
+name: audit-check
+
+# Says on a risk:high pull request from an agent's branch whether the auditor checked its current
+# head commit, and what it found. It only warns (a warning annotation and the job summary): the job
+# succeeds whatever the verdict. The audit itself runs on a laptop (make agent AGENT=auditor PR=<n>);
+# CI has no model key. After posting a verdict, re-run this job to refresh it.
+#
+# Trust: pull_request_target runs from the default branch with a read-only token. It checks out the
+# default branch only, never the pull request's code, and reads the pull request through `gh`.
+# Only comments by people who can write to the repository count as a verdict (verdict.sh). The risk
+# label is read from the pull request; it may be missing right after the pull request opens, since
+# risk-label applies it later: then the check says "not applicable", and the next push or re-run fixes it.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: audit-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is there an auditor verdict for the head commit?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr view "$PR" --json number,headRefName,headRefOid,labels,comments >"$RUNNER_TEMP/pr.json"
+          platform/audit/check.sh "$RUNNER_TEMP/pr.json"

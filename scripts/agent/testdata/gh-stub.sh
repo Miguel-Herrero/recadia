@@ -14,6 +14,8 @@ case "$1 $2" in
     # An evidence may generate its own issue (GH_STUB_ISSUES_DIR) when the fixture needs a value of the sandbox.
     if [[ -f "${GH_STUB_ISSUES_DIR:-/nonexistent}/$3.json" ]]; then cat "$GH_STUB_ISSUES_DIR/$3.json"; else cat "$here/issues/$3.json"; fi ;;
   "pr list")
+    # An evidence may hand it the whole list (as `gh pr list --json ...` returns it).
+    if [[ -n "${GH_STUB_PR_LIST_FILE:-}" ]]; then cat "$GH_STUB_PR_LIST_FILE"; exit 0; fi
     echo "${GH_STUB_OPEN_PR:-}"
     # The pull requests this stub opened are open too; the caller's --jq filter is applied to them, as gh would.
     if [[ -s "$GH_STUB_DIR/open-prs.json" ]]; then

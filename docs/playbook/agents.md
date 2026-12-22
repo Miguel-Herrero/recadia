@@ -84,6 +84,28 @@ the builder, and runs against the lite profile, not an ephemeral environment.
   wrong (exit 4) and the worktree is kept.
 - **Advice only.** It runs when you ask. It is not triggered by labels or by CI and it blocks nothing.
 
+**Before a high-risk merge.** A `risk:high` pull request from a builder's branch (`agent/builder/…`) is
+audited, on a laptop, before it is merged: the author of the change must not be its only checker.
+
+- **See where you stand.** The CI check `audit-check` (`.github/workflows/audit-check.yml`) says whether
+  there is a verdict for the pull request's *current* head commit, and what it found. It only warns: a
+  missing verdict or a FAIL is a warning annotation and a line in the job summary, and the check passes.
+  A verdict on an older commit counts as missing, so every push needs a new audit. Only a verdict comment by
+  someone who can write to the repository (OWNER, MEMBER or COLLABORATOR) counts; the repository is public and
+  anyone can type the same words. After posting a verdict, re-run the check to refresh it. The check does not
+  apply to other tiers, to a person's branch or to the fix agent's pull requests (they have no acceptance
+  criteria to audit).
+- **Audit what needs it.** `make audit-pending` runs the auditor on every open pull request the check would
+  report as missing (`make audit-pending LIST=1` only lists them). One that stops does not stop the rest.
+- **A FAIL.** Do not merge on it unread. Open the verdict, and for each FAIL either send the pull request back
+  to the builder (`make agent ISSUE=<n> PR=<n>`), or, if the criterion is wrong or the auditor misread it, say
+  so in a comment and merge on your own judgment. A NOT-EVIDENCE means the criterion's command proves nothing:
+  fix the evidence. After any new commit, audit again. The check never blocks; the decision is the reviewer's.
+
+Known limits: the check reads the risk label, which CI applies a little after the pull request opens, so the
+first run may say "not applicable" until a push or a re-run; a verdict posted later does not refresh the check
+by itself.
+
 The kill switch works as for the builder (`AGENT_AUDITOR_ENABLED`). Its evals are in
 `agents/auditor/evals/` (its README says what each case is);
 `scripts/agent/evals.sh --check` checks them without a model.

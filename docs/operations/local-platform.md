@@ -100,6 +100,18 @@ mends it (`dispatch-down`, `bus-down`, `no-couriers`). Each run writes what was 
 which alert should fire to `~/.recadia/incident-truth`, outside the checkout
 ([seeded incidents](../reference/incident-catalog.md#seeded-incidents)).
 
+`ServiceDown` is the one rule that is not loaded while `make up` starts: the monitoring stack
+comes up minutes before the services, and the rule would fire for each of them. `make up` lays an
+empty file over `service-down.rules.yml` (`platform/lite/.state/`, see
+`platform/lite/service-down-gate.sh`), starts the services, waits up to 90 s for each to send
+metrics, then loads the real rule. It does so also when a service failed to start, so that service
+is reported. A second `make up` leaves a running rule alone. Prometheus is told to
+reload through its HTTP endpoint, or with SIGHUP when the image does not offer it. Known limit: if
+neither works, the monitoring container is restarted, which leaves a short gap in monitoring. `make evidence AC=lite-up-no-startup-alerts` proves it.
+
+Every service also exports `service_start_time_seconds`, so an idle service (one that has counted
+nothing yet) still sends metrics and `target_info`, and is not reported as down.
+
 Valkey is the BSD-licensed fork of Redis; clients and commands are the same. SeaweedFS replaces
 MinIO, whose community edition no longer publishes images ([ADR 0010](../adr/0010-local-object-storage.md)).
 

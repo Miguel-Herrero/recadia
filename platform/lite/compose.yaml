@@ -93,6 +93,9 @@ services:
       # Prometheus configuration with rule_files, and every alert rule of the repository.
       - ./prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
       - ../alerts/rules:/etc/recadia/rules:ro
+      # ServiceDown is empty while `make up` starts the services and loaded once they are up
+      # (service-down-gate.sh): this file is laid over the real rule file.
+      - ./.state/service-down.rules.yml:/etc/recadia/rules/service-down.rules.yml:ro
     healthcheck:
       # Prometheus is part of the check: it exits when a rule file is invalid.
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health >/dev/null && curl -sf http://127.0.0.1:9090/-/ready >/dev/null"]

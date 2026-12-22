@@ -128,6 +128,36 @@ ended="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 runner_json="$run_dir/runner.json"
 [[ -s "$runner_json" ]] || echo '{}' >"$runner_json"
 final="$(jq -r '.final_message // ""' "$runner_json")"
+
+# A stop that blames "Bash is denied" while only some of the run's shell calls were refused is the
+# agent giving up on one refused call: it is not published. The run continues once, in the same
+# worktree with its uncommitted work, and is told which calls were refused, why, and that the
+# shell still works. (Issue #100.)
+if [[ ! -e "$run_dir/timed-out" && "$runner_status" -eq 0 && "$final" == STOPPED:* ]] &&
+  grep -Eiq 'bash (is |was )?(denied|refused)' <<<"$final" &&
+  [[ "$(jq '(.refused_calls // []) | length' "$runner_json")" -lt "$(jq '.shell_calls // 0' "$runner_json")" ]]; then
+  log "the agent stopped on a refused call, but not every shell call was refused: continuing the run once"
+  mkdir -p "$run_dir/continued" "$run_dir/no-gh-config"
+  mv "$runner_json" "$run_dir/runner-first.json"
+  {
+    cat "$run_dir/prompt.md"
+    printf '\n---\n\n# Your run was not finished: a refused call is not the end\n\n'
+    printf 'You stopped with: %s\n\n' "$final"
+    printf 'That stop is not accepted. Only some of your shell calls were refused, and the shell works. '
+    printf 'Your work so far is still in this worktree, uncommitted if you had not committed it; look with git status. '
+    printf 'These are the calls that were refused:\n\n'
+    jq -c '.refused_calls // []' "$run_dir/runner-first.json" | "$(dirname "${BASH_SOURCE[0]}")/refusal-hint.sh"
+    printf '\nTry the allowed alternative, one command per call, and finish the issue. Stop only if there really is none.\n'
+  } >"$run_dir/prompt-continued.md"
+  runner_status=0
+  "${agent_env[@]}" RUN_DIR="$run_dir/continued" PROMPT_FILE="$run_dir/prompt-continued.md" bash "$runners/$runner.sh" >"$run_dir/runner-continued.log" 2>&1 || runner_status=$?
+  [[ -s "$run_dir/continued/runner.json" ]] || echo '{}' >"$run_dir/continued/runner.json"
+  jq -s '.[1] + {refused_calls: ((.[0].refused_calls // []) + (.[1].refused_calls // [])),
+      cost_usd: ((.[0].cost_usd // 0) + (.[1].cost_usd // 0)), turns: ((.[0].turns // 0) + (.[1].turns // 0)),
+      shell_calls: ((.[0].shell_calls // 0) + (.[1].shell_calls // 0)), continued_after_refusals: true}' \
+    "$run_dir/runner-first.json" "$run_dir/continued/runner.json" >"$runner_json"
+  final="$(jq -r '.final_message // ""' "$runner_json")"
+fi
 # Whoever does the work only proposes; accepting an unverified item is the reviewer's call.
 # A decision already in the description before this run is the reviewer's: its line, copied as it
 # is, stays. Only lines that were there before the run count, so a new line cannot borrow the
@@ -243,12 +273,25 @@ if [[ "$outcome" == pr ]]; then
   exit 0
 fi
 
+git -C "$worktree" add --intent-to-add --all >/dev/null 2>&1 || true
+git -C "$worktree" diff HEAD --binary >"$run_dir/uncommitted.patch" 2>/dev/null || : >"$run_dir/uncommitted.patch"
 {
   if [[ -z "$pr" ]]; then what="opening a pull request"; else what="updating this pull request"; fi
   printf 'The %s agent stopped without %s: %s\n\n' "$agent" "$what" "$reason"
   refused="$(jq -r '(.refused_calls // [])[] | "~~~~\n\(.)\n~~~~\n"' "$runner_json")"
   [[ -z "$refused" ]] || printf 'Calls the harness refused during the run, as they were sent:\n\n%s\n' "$refused"
   [[ -z "$final" ]] || printf '<details>\n<summary>Its last message</summary>\n\n%s\n\n</details>\n\n' "$final"
+  # The work that was not committed is not lost with the worktree: a patch the next run can apply.
+  if [[ -s "$run_dir/uncommitted.patch" ]]; then
+    printf '<details>\n<summary>Uncommitted work at the stop (%s lines): apply it with git apply, or see %s</summary>\n\n' \
+      "$(wc -l <"$run_dir/uncommitted.patch" | tr -d ' ')" "${run_dir#"$root"/}/uncommitted.patch"
+    if [[ "$(wc -c <"$run_dir/uncommitted.patch")" -le 50000 ]]; then
+      printf '~~~~diff\n%s\n~~~~\n\n' "$(cat "$run_dir/uncommitted.patch")"
+    else
+      printf 'Too long for a comment: the patch is in the run record.\n\n'
+    fi
+    printf '</details>\n\n'
+  fi
   cat "$summary"
 } >"$run_dir/stop-comment.md"
 if [[ -z "$pr" ]]; then

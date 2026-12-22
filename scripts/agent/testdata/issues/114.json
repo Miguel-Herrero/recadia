@@ -1,0 +1,7 @@
+{
+  "number": 114,
+  "title": "Fixture issue 114 (gives up after one refused call)",
+  "state": "OPEN",
+  "url": "https://example.invalid/issues/114",
+  "body": "### In plain words\nA fixture whose first run stops with \"Bash is denied\" after one refused chained call, while its other shell calls worked.\n\nfake-mode: bash-denied\n\n### Acceptance criteria\n- [ ] One.\n      Evidence: `make evidence AC=fixture-one`\n"
+}

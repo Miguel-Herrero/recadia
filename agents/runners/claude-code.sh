@@ -34,6 +34,11 @@ jq --arg version "$version" '{
   refused_calls: [.permission_denials // [] | .[] | (.tool_input.command // "\(.tool_name) \(.tool_input | tojson)")],
   final_message: .result
 }' "$RUN_DIR/claude.json" >"$RUN_DIR/runner.json" || echo '{"harness":"claude-code"}' >"$RUN_DIR/runner.json"
+# How many shell calls the run made, so that run.sh can tell "every call was refused" from
+# "some were".
+shell_calls="$(jq -s '[.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")] | length' "$RUN_DIR/transcript.jsonl" 2>/dev/null || echo 0)"
+jq --argjson n "${shell_calls:-0}" '.shell_calls = $n' "$RUN_DIR/runner.json" >"$RUN_DIR/runner.json.tmp" &&
+  mv "$RUN_DIR/runner.json.tmp" "$RUN_DIR/runner.json"
 # A short note sent after the description must not replace it.
 final="$(jq -rs -f "$(dirname "$0")/claude-code-final.jq" "$RUN_DIR/transcript.jsonl" 2>/dev/null)" &&
   jq --arg final "$final" '.final_message = $final' "$RUN_DIR/runner.json" >"$RUN_DIR/runner.json.tmp" &&

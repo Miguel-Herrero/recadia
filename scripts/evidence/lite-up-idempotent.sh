@@ -3,9 +3,7 @@
 set -euo pipefail
 source scripts/lib/lite-prometheus.sh
 export COMPOSE_PROGRESS=plain
-# Inside internal/: the service's .dockerignore leaves out every other path, so a file elsewhere
-# would change the fingerprint but not the image.
-probe=services/city-view/internal/zz-idempotent-probe.txt
+probe=services/city-view/zz-idempotent-probe.txt
 
 # The hypothesis behind issue #60: a cached rebuild of an unchanged service gives it a new image ID.
 # Always printed, pass or fail, and it never changes the result. It builds with the plain compose

@@ -107,9 +107,17 @@ sleep 1
 if make --no-print-directory up; then
   echo "  FAILED: make up succeeded although city-view could not start"; exit 1
 fi
-echo "  make up failed, as it should; the services that could start are reporting"
+echo "  make up failed, as it should; container states (docker compose ps -a):"
+lite_compose ps -a --format 'table {{.Service}}\t{{.State}}\t{{.Status}}' | sed 's/^/    /'
 wait_for "ServiceDown fires for city-view" 330 city_view_firing || { show; exit 1; }
 show
-others=$(firing_jobs | tr ' ' '\n' | grep -vx city-view || true)
-[[ -z "$others" ]] || { echo "  FAILED: ServiceDown also fires for: $others"; exit 1; }
-echo "  ServiceDown fires for city-view only"
+# docker compose stops starting services once one fails, so others (city-sim, say) may never have
+# started, and the alert for those is true. It must never fire for a service that is running.
+running="$(lite_compose ps --status running --services | sort)"
+echo "  running services: $(echo $running)"
+wrong=""
+for job in $(firing_jobs); do
+  if grep -qx "$job" <<<"$running"; then wrong="$wrong $job"; fi
+done
+[[ -z "$wrong" ]] || { echo "  FAILED: ServiceDown fires for running services:$wrong"; exit 1; }
+echo "  ServiceDown fires for city-view and only for services that are not running: $(echo $(firing_jobs))"

@@ -65,6 +65,11 @@ if [[ "$mode" == pr ]]; then
   issue="$issue_override"
   if [[ -z "$issue" ]]; then
     issue="$(jq -r '[.closingIssuesReferences[]?.number] | unique | if length == 1 then .[0] else empty end' <<<"$pr_json")"
+    # A fixer pull request closes nothing (its incident stays open until the alert resolves): its branch,
+    # agent/fixer/issue-<n>-..., names the incident. The description is still not read.
+    if [[ -z "$issue" && "$(jq -r '[.closingIssuesReferences[]?.number] | length' <<<"$pr_json")" == 0 && "$head" =~ ^agent/fixer/issue-([0-9]+)- ]]; then
+      issue="${BASH_REMATCH[1]}"
+    fi
     [[ -n "$issue" ]] || die "pull request #$pr does not close exactly one issue: name it with ISSUE=<n>"
   fi
   issue_json="$(gh issue view "$issue" --json number,title,body,url)"

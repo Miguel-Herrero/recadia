@@ -168,9 +168,13 @@ through the same review, risk label and canary as anyone's.
      disprove it; they may write the cause in a comment, which the agent reads as data.
 2. **The pull request is linked to the incident in a form the metrics count.** The runner adds an
    `## Incident` section with the line `Fixes incident: #<n> (<url>)` (a metric reads that line, and the
-   branch `agent/fixer/issue-<n>-…`), and `Closes #<n>` as for any run. If the incident has a line
-   `Introduced by: <sha>` (a commit this repository has), the runner copies it too; otherwise the agent
-   may name the commit it found in "What and why".
+   branch `agent/fixer/issue-<n>-…`). **It has no closing keyword**: merging the fix does not close the
+   incident. The incident stays open until the alert has resolved after the deploy, and a person checks that
+   and closes it. (`Fixes incident: #<n>` is not a closing reference: GitHub needs the number right after the
+   keyword.) The runner still finds an existing pull request for the incident through that line, so a second
+   run on the same incident is refused, and the auditor finds the incident from the branch name. If the
+   incident has a line `Introduced by: <sha>` (a commit this repository has), the runner copies it too;
+   otherwise the agent may name the commit it found in "What and why".
 3. **The prediction names the alert.** When the incident came from the triage agent it carries the alert's
    name; a description whose post-deploy prediction does not contain it is not published (exit 4, as an
    incomplete description). The instructions ask for a checkable `prediction` line on `ALERTS{…}`.

@@ -81,7 +81,7 @@ if [[ "$agent" == fixer ]]; then
 fi
 if [[ -z "$pr" ]]; then
   existing="$(gh pr list --state open --json url,body \
-    --jq "map(select(.body | test(\"(?i)(closes|fixes|resolves) #$issue\\\\b\"))) | .[].url")"
+    --jq "map(select(.body | test(\"(?i)((closes|fixes|resolves) |fixes incident: )#$issue\\\\b\"))) | .[].url")"
   [[ -z "$existing" ]] || die "an open pull request already addresses #$issue: $existing (continue it with PR=<n>)"
 else
   pr_json="$(gh pr view "$pr" --json number,state,headRefName,body,url,comments)"
@@ -263,11 +263,14 @@ if [[ "$outcome" == pr ]]; then
     printf '%s\n\n' "$final"
     if [[ "$agent" == fixer ]]; then
       # One line the flow metrics count (incidents fixed; incident to fix merged): "Fixes incident: #<n>".
+      # Not a closing reference: GitHub needs the number right after the keyword, and "incident:" is between.
       printf '## Incident\n\nFixes incident: #%s (%s)\n' "$issue" "$issue_url"
       [[ -z "$introduced_by" ]] || printf 'Introduced by: %s (named by the incident)\n' "$introduced_by"
-      printf '\n'
+      printf '\nThe incident stays open after this merges: a person closes it once the alert has resolved after the deploy.\n\n'
     fi
-    printf 'Closes #%s\n' "$issue"
+    # A fix does not close its incident: that stays open until the alert has resolved after the deploy,
+    # and a person closes it. So a fixer pull request carries no GitHub closing keyword.
+    [[ "$agent" == fixer ]] || printf 'Closes #%s\n' "$issue"
     # An incident names no evidence: grep finds nothing, which is not a failure.
     missing="$(jq -r .body <<<"$issue_json" | { grep -oE 'make evidence AC=[a-z0-9-]+' || true; } | sort -u |
       while read -r line; do grep -qF "$line" <<<"$final" || echo "$line"; done)"

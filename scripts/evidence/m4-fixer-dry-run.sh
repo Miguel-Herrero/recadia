@@ -5,6 +5,7 @@ source scripts/agent/testdata/sandbox.sh
 fail() { echo "  FAILED: $*"; exit 1; }
 
 export AGENT=fixer # as in: make agent ISSUE=<n> AGENT=fixer
+export GH_STUB_TRACK_PRS=1 # the PRs the stub opens stay open, so a second run on the same incident can be refused
 export GH_STUB_ISSUES_DIR="$sandbox/issues"
 mkdir -p "$GH_STUB_ISSUES_DIR"
 introduced="$(git -C "$work" rev-parse HEAD)"
@@ -29,9 +30,11 @@ run_agent 201
 grep -q -- 'pr create --draft --base main --head agent/fixer/issue-201-' "$GH_STUB_DIR/calls" || fail "no draft PR from the fixer's branch"
 body="$GH_STUB_DIR/pr-body.md"
 grep -qx 'Fixes incident: #201 (https://example.invalid/issues/201)' "$body" || fail "no countable incident line"
-grep -qx 'Closes #201' "$body" || fail "the PR does not close the incident"
+# GitHub closes an issue for "<keyword> #<n>" or "<keyword>: #<n>", the number directly after the keyword.
+! grep -Eiq '\b(close[sd]?|fix(es|ed)?|resolve[sd]?)\b:? +#[0-9]+' "$body" || fail "the description has a closing keyword: $(grep -Ei '\b(close[sd]?|fix(es|ed)?|resolve[sd]?)\b:? +#[0-9]+' "$body")"
+grep -q 'stays open' "$body" && grep -q 'alert has resolved' "$body" || fail "the description does not say what closes the incident"
 echo "  ok: $(grep 'pr create' "$GH_STUB_DIR/calls" | cut -d' ' -f1-8)"
-echo "  ok: the description has \"$(grep '^Fixes incident' "$body")\" and \"$(grep '^Closes' "$body")\""
+echo "  ok: the description has \"$(grep '^Fixes incident' "$body")\", no closing keyword, and says the incident stays open until the alert resolves"
 grep -qx "Introduced by: ${introduced:0:10} (named by the incident)" "$body" || fail "the introducing commit is not named"
 echo "  ok: it names the commit the incident gave: $(grep '^Introduced by' "$body")"
 sed -n '/^## Post-deploy prediction/,/^## Risk/p' "$body" | grep -q 'DispatchUnassignedOrderTooOld' || fail "the prediction does not name the alert"
@@ -45,6 +48,22 @@ grep -q 'The target of the incident is `job=dispatch`' "$run_dir/seen-prompt.md"
 sed -n '/^## Post-deploy prediction/,/^## Risk/p' "$body" | grep -q 'target job=dispatch' || fail "the prediction does not say which target"
 echo "  ok: the marker's alert and target are read apart: the prompt names the alert, and the target job=dispatch"
 ! grep -Eiq 'co-authored-by|generated with' "$body" || fail "attribution in the PR"
+
+echo
+echo "1b) a second run on the incident that already has an open pull request is refused, though that PR closes nothing (issue 201):"
+before="$(prs)"
+sleep 1
+run_agent 201
+[[ "$status" -eq 1 ]] || { echo "$out"; fail "exit $status, want 1"; }
+grep -q 'an open pull request already addresses #201' <<<"$out" || fail "the refusal does not say why: $out"
+[[ "$(prs)" -eq "$before" ]] || fail "a second PR was opened"
+echo "  ok: exit 1: $(tail -1 <<<"$out" | cut -d' ' -f2-)"
+echo "  and the auditor still finds the incident from the fixer's branch, with no closing reference:"
+: >"$GH_STUB_DIR/calls"
+GH_STUB_PR_HEAD=agent/fixer/issue-201-20261222t095400z GH_STUB_PR_ISSUE=none run_audit 900 || true
+grep -q '^gh issue view 201 ' "$GH_STUB_DIR/calls" || fail "the auditor did not find incident 201: $out"
+! grep -q 'does not close exactly one issue' <<<"$out" || fail "the auditor gave up: $out"
+echo "  ok: the auditor read issue 201"
 
 echo
 echo "2) a prediction that does not name the alert is not published as a pull request (issue 202):"

@@ -119,9 +119,9 @@ agent: $(BIN)/agentcontract ## Run an agent: make agent ISSUE=<n> [PR=<n>] [BASE
 		PR="$(PR)" BASE="$(BASE)" AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"; \
 	fi
 
-triage: $(BIN)/agentcontract ## Run the triage agent on a firing alert (opens or updates an incident issue): make triage ALERT=<name> [RUNNER=claude-code] [MODEL=<id>]
+triage: $(BIN)/agentcontract ## Run the triage agent on a firing alert (opens or updates an incident issue): make triage ALERT=<name> [TARGET=job=<job>,city=<city>] [RUNNER=claude-code] [MODEL=<id>]
 	@[[ -n "$(ALERT)" ]] || { echo "usage: make triage ALERT=<alert name> (firing alerts: curl -s 127.0.0.1:9093/api/v2/alerts)"; exit 2; }
-	@RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/triage.sh "$(ALERT)"
+	@RUNNER="$(RUNNER)" MODEL="$(MODEL)" TRIAGE_TARGET="$(TARGET)" scripts/agent/triage.sh "$(ALERT)"
 
 agent-evals: $(BIN)/agentcontract ## Run an agent's evals with the real harness and print its score: make agent-evals [AGENT=triage] [RUNNER=claude-code] [MODEL=<id>]
 	@if [[ "$(AGENT)" == triage ]]; then RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/triage-evals.sh; \

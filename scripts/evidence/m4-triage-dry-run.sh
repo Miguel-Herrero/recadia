@@ -31,7 +31,7 @@ form="$(sed -n 's/^    id: \(.*\)$/\1/p' .github/ISSUE_TEMPLATE/incident.yml | p
 [[ "$form" == "plain,impact,timeline,hypothesis,evidence" ]] || fail "the incident form changed ($form): update the triage sections"
 labels="$(cat "$GH_STUB_DIR/issue-create-labels.txt")"
 [[ ",$labels," == *,type:incident,* && ",$labels," == *,built-by:flow,* ]] || fail "labels: $labels"
-grep -q '^<!-- triage-alert: DispatchUnassignedOrderTooOld -->$' "$body" || fail "no marker for the alert"
+grep -q '^<!-- triage-alert: DispatchUnassignedOrderTooOld target=job=dispatch -->$' "$body" || fail "no marker for the alert"
 ! grep -Eiq 'co-authored-by|generated with' "$body" || fail "attribution in the issue"
 echo "  ok: one issue, titled \"$(cat "$GH_STUB_DIR/issue-create-title.txt")\", labels $labels, sections: ${form_sections[*]}"
 grep -q '^answers present in its checkout: agents/triage/evals platform/incidents $' "$(last_run DispatchUnassignedOrderTooOld)/probe.txt" || fail "a real run (not an eval) should keep the whole checkout"

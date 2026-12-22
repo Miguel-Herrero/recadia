@@ -20,6 +20,31 @@ triage_marker_alert() { triage_marker_text | sed 's/ .*//'; }
 # The target (label=value,...): everything after " target="; empty when the alert has none.
 triage_marker_target() { triage_marker_text | sed -n 's/^[^ ]* target=//p'; }
 
+# The auditor's verdict comment: audit.sh writes it, platform/audit/verdict.sh reads it, both through
+# these functions, so a change of wording cannot make the check read every verdict as missing.
+#   **Evidence audit** `<run>` of the head commit `<7 characters>`      (first line)
+#   PASS <n>, FAIL <n>, NOT-EVIDENCE <n>.                               (a line of its own)
+audit_head_line() { # audit_head_line <run id> <sha7>
+  printf '**Evidence audit** `%s` of the head commit `%s`' "$1" "$2"
+}
+audit_counts_line() { # audit_counts_line <pass> <fail> <not-evidence>
+  printf 'PASS %s, FAIL %s, NOT-EVIDENCE %s.' "$1" "$2" "$3"
+}
+# Reads a comment body (stdin). Prints "<sha7><TAB><pass><TAB><fail><TAB><not-evidence>" when the first
+# line is exactly the head line and a line of the body is exactly the counts line (the last such line
+# wins; a line quoted inside a table row or a reason is never exactly that line); prints nothing otherwise.
+audit_parse_verdict() {
+  local body first sha counts
+  body="$(cat)"
+  first="${body%%$'\n'*}"
+  [[ "$first" =~ ^\*\*Evidence\ audit\*\*\ \`[^\`]+\`\ of\ the\ head\ commit\ \`([^\`]+)\`$ ]] || return 0
+  sha="${BASH_REMATCH[1]}"
+  counts="$(grep -E '^PASS [0-9]+, FAIL [0-9]+, NOT-EVIDENCE [0-9]+\.$' <<<"$body" | tail -1 || true)"
+  [[ -n "$counts" ]] || return 0
+  [[ "$counts" =~ ^PASS\ ([0-9]+),\ FAIL\ ([0-9]+),\ NOT-EVIDENCE\ ([0-9]+)\.$ ]] || return 0
+  printf '%s\t%s\t%s\t%s\n' "$sha" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+}
+
 # The kill switch comes before anything else: no worktree, no branch, no runner.
 # Either place can pause agents; neither can override the other. An unset
 # variable means on; one that cannot be read means off.

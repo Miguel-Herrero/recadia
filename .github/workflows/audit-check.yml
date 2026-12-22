@@ -1,0 +1,55 @@
+name: audit-check
+
+# Says on a risk:high pull request from an agent's branch whether the auditor checked its current
+# head commit, and what it found, as a check run "auditor-verdict" on the head commit. It only warns:
+# the conclusion is success (a verdict, no FAIL), neutral (no verdict, or a FAIL) or skipped (does not
+# apply); never failure, so it cannot block a merge. The audit itself runs on a laptop
+# (make agent AGENT=auditor PR=<n>, or make audit-pending); CI has no model key.
+#
+# When it runs: after risk-label finishes (the label is applied with the workflow's own token, which
+# starts no workflow, so this is the moment it exists), when a verdict comment is posted, edited or
+# deleted (the comment starts with "**Evidence audit**"), and when a pull request is reopened or
+# marked ready. A new push runs the `risk` workflow, then risk-label, then this.
+#
+# Trust: every trigger runs from the default branch (workflow_run, issue_comment and
+# pull_request_target all do), which is checked out; the pull request's code is never fetched or run.
+# No number from an event or from the pull request is trusted: publish.sh goes over the open pull
+# requests with `gh pr list` and refreshes each. Only comments by people who can write to the
+# repository count as a verdict (verdict.sh). The only write permission is checks: write. A change
+# to this file takes effect after merge.
+on:
+  workflow_run:
+    workflows: [risk-label]
+    types: [completed]
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request_target:
+    types: [ready_for_review, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+concurrency:
+  group: audit-check
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: >-
+      github.event_name == 'pull_request_target'
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request
+          && startsWith(github.event.comment.body, '**Evidence audit**'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the auditor's verdict on each open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: platform/audit/publish.sh

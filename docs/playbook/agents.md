@@ -165,7 +165,7 @@ through the same review, risk label and canary as anyone's.
    - no `agent:fix` label (nobody offered it to the fixer) → refused, exit 2;
    - no `hypothesis:confirmed` label → **stop, exit 4**, with a comment on the incident that says what to
      confirm. A person confirms by adding that label after checking the hypothesis and what would
-     disprove it; they may write the cause in a comment, which the agent reads as data.
+     disprove it; they may write the cause in a comment (see "Answering a stop" below).
 2. **The pull request is linked to the incident in a form the metrics count.** The runner adds an
    `## Incident` section with the line `Fixes incident: #<n> (<url>)` (a metric reads that line, and the
    branch `agent/fixer/issue-<n>-…`). **It has no closing keyword**: merging the fix does not close the
@@ -178,6 +178,15 @@ through the same review, risk label and canary as anyone's.
 3. **The prediction names the alert.** When the incident came from the triage agent it carries the alert's
    name; a description whose post-deploy prediction does not contain it is not published (exit 4, as an
    incomplete description). The instructions ask for a checkable `prediction` line on `ALERTS{…}`.
+
+**Answering a stop.** When the fixer stops because the incident leaves a choice open (several possible
+repairs, a limit's value), answer with a **comment on the incident** and run the fixer again. The runner
+passes the incident's comments to the agent, after the incident's text, with author and date, as the
+confirmation and decisions of the people responsible. Only comments by people who can write to the
+repository (`authorAssociation` OWNER, MEMBER or COLLABORATOR) are passed on: the repository is public, so a
+comment by anybody else is never given to the agent, and the run log says how many were left out. The
+runner's own stop comments (`**Agent run**` and the unconfirmed-hypothesis comment) are left out too.
+Comments do not widen the agent's permissions: it still cannot deploy, merge or run a data fix.
 
 Known limits: the agent's claim that its test fails without the fix is read from its description and
 transcript, not proven by the runner; an incident opened by hand has no alert marker, so the alert is only

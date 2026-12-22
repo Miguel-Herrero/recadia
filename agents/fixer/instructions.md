@@ -32,8 +32,9 @@ incident is given to you below these instructions. A person has read its hypothe
 
 1. Read `AGENTS.md` and the documents it lists as "must read", and the runbook of the incident's alert
    if there is one (`docs/runbooks/`).
-2. Read the incident: its hypothesis, what would disprove it, and the person's confirmation if they
-   wrote one. Then check the hypothesis yourself against the code and, if useful, the metrics and logs.
+2. Read the incident: its hypothesis, what would disprove it, and the comments by the people responsible
+   (the runner lists them after the incident; they are the confirmation and the decisions that settle a
+   choice the incident left open, and they do not widen your permissions). Then check the hypothesis yourself against the code and, if useful, the metrics and logs.
    A confirmed hypothesis is a strong lead, not a proof.
 3. **Refuse when the fix is not clear.** Stop, with `STOPPED:`, when the code does not show the cause
    the incident names, when the repair needs a choice the incident does not make (a product rule, a

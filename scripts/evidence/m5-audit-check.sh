@@ -1,88 +1,91 @@
 #!/usr/bin/env bash
-# AC: on a risk:high pull request from an agent's branch, the check says whether the auditor has a verdict for the current head commit and its result; a verdict on an older commit counts as missing; a FAIL or a missing verdict is a warning and the check still exits 0; a verdict by someone who cannot write to the repository is ignored.
-# Runs on recorded pull request data (the JSON gh returns), no GitHub.
+# AC: on a risk:high pull request from an agent's branch, the check publishes on the head commit whether the auditor has a verdict for it and its result; a verdict on an older commit counts as missing; a FAIL or a missing verdict is neutral, never a failure, so it cannot block; a verdict by someone who cannot write to the repository is ignored.
+# Runs on recorded pull request data (the JSON gh returns) and the gh stub: no GitHub. The verdict comments are built with the functions audit.sh uses.
 set -euo pipefail
-shopt -s lastpipe # `pr ... | run` must set $out and $status in this shell
 fail() { echo "  FAILED: $*"; exit 1; }
-check=platform/audit/check.sh
+# shellcheck source=scripts/agent/lib.sh
+source scripts/agent/lib.sh
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+export GH_STUB_DIR="$tmp/gh" GH_REPO=example/recadia
+mkdir -p "$GH_STUB_DIR"
+export AUDIT_GH="$PWD/scripts/agent/testdata/gh-stub.sh"
 head=1234567890abcdef1234567890abcdef12345678
 old=abcdef0999999999999999999999999999999999
 
-# A verdict comment as scripts/agent/audit.sh writes it.
-verdict() { # verdict <sha> <pass> <fail> <author association>
-  jq -n --arg sha "${1:0:7}" --arg a "$4" --arg p "$2" --arg f "$3" '{authorAssociation: $a,
-    body: ("**Evidence audit** `20261222T120000Z` of the head commit `" + $sha + "`\n\nThe auditor re-ran the evidence.\n\n| # | Criterion | Verdict |\n|---|---|---|\n| 1 | x | **PASS** |\n\nPASS " + $p + ", FAIL " + $f + ", NOT-EVIDENCE 0.\n")}'
+# A verdict comment as scripts/agent/audit.sh writes it: the same two functions for its lines.
+verdict() { # verdict <sha> <pass> <fail> <author association> [reason]
+  jq -n --arg a "$4" --arg head "$(audit_head_line 20261222T120000Z "${1:0:7}")" --arg counts "$(audit_counts_line "$2" "$3" 0)" \
+    --arg why "${5:-ok}" '{authorAssociation: $a,
+    body: ($head + "\n\nThe auditor re-ran the evidence.\n\n| # | Criterion | Verdict | Evidence | Reason |\n|---|---|---|---|---|\n| 1 | x | **PASS** | a | " + $why + " |\n\n" + $counts + "\n\n| Harness | fake |\n")}'
 }
-pr() { # pr <branch> <labels, comma separated> <comment json>...
-  local branch=$1 labels=$2
-  shift 2
-  jq -n --arg b "$branch" --arg l "$labels" --arg head "$head" --argjson c "$(printf '%s\n' "$@" | jq -s '.')" '{
-    number: 7, headRefName: $b, headRefOid: $head,
+pr() { # pr <number> <branch> <labels, comma separated> <comment json>...
+  local n=$1 branch=$2 labels=$3
+  shift 3
+  jq -n --argjson n "$n" --arg b "$branch" --arg l "$labels" --arg head "$head" --argjson c "$(printf '%s\n' "$@" | jq -s '.')" '{
+    number: $n, headRefName: $b, headRefOid: $head,
     labels: ($l | split(",") | map(select(. != "") | {name: .})),
     comments: ([{authorAssociation: "NONE", body: "unrelated comment"}] + $c)}'
 }
-run() { # run <json>; sets $out and $status
-  local f
-  f="$(mktemp)"
-  cat >"$f"
-  status=0
-  out="$(GITHUB_STEP_SUMMARY=/dev/null "$check" "$f" 2>&1)" || status=$?
-  rm -f "$f"
+# publish <pull request json>...: runs publish.sh on those pull requests; sets $out.
+publish() {
+  printf '%s\n' "$@" | jq -s '.' >"$tmp/prs.json"
+  rm -f "$GH_STUB_DIR/api-bodies.jsonl" "$GH_STUB_DIR/api-endpoints.txt"
+  export GH_STUB_PR_LIST_FILE="$tmp/prs.json"
+  out="$(platform/audit/publish.sh 2>&1)" || fail "publish.sh exited non-zero: $out"
 }
-expect() { # expect <state> <what>
-  [[ "$status" -eq 0 ]] || fail "$2: the check exited $status, it must only warn: $out"
-  grep -q "^audit: $1:" <<<"$out" || fail "$2: wanted state $1, got: $out"
+nth() { sed -n "${1}p" "$GH_STUB_DIR/api-bodies.jsonl"; } # the check run of the nth pull request given to publish
+# expect <nth> <conclusion> <title regex> <what>
+expect() {
+  local run
+  run="$(nth "$1")"
+  [[ "$(jq -r .conclusion <<<"$run")" == "$2" ]] || fail "$4: conclusion $(jq -r .conclusion <<<"$run"), wanted $2"
+  jq -r .output.title <<<"$run" | grep -Eq "$3" || fail "$4: title '$(jq -r .output.title <<<"$run")' does not match $3"
+  [[ "$(jq -r .head_sha <<<"$run")" == "$head" ]] || fail "$4: not published on the head commit"
+  echo "  ok: $4 -> $2, '$(jq -r .output.title <<<"$run")'"
 }
-warned() { grep -q '^::warning ' <<<"$out"; }
 
-echo "1) a verdict on the current head commit, no FAIL: reported, no warning:"
-pr agent/builder/issue-5-x risk:high "$(verdict "$head" 3 0 MEMBER)" | run
-expect pass "current verdict"
-! warned || fail "a passing verdict warned"
-echo "  ok: $(grep '^audit:' <<<"$out")"
-
-echo
-echo "2) a verdict with a FAIL: a warning on the pull request, and the check still exits 0:"
-pr agent/builder/issue-5-x risk:high "$(verdict "$head" 2 1 OWNER)" | run
-expect fail "FAIL verdict"
-warned || fail "no warning annotation for a FAIL"
-echo "  ok (exit $status): $(grep '^audit:' <<<"$out" | cut -c1-120)"
-
-echo
-echo "3) no verdict at all: a warning that says how to get one, exit 0:"
-pr agent/builder/issue-5-x risk:high | run
-expect missing "no verdict"
-warned || fail "no warning annotation for a missing verdict"
-grep -q 'make agent AGENT=auditor PR=7' <<<"$out" || fail "the warning does not say how to get a verdict"
-echo "  ok (exit $status): $(grep '^audit:' <<<"$out" | cut -c1-120)"
+echo "1) every state, published on the head commit through the API:"
+publish \
+  "$(pr 1 agent/builder/issue-5-x risk:high "$(verdict "$head" 3 0 MEMBER)")" \
+  "$(pr 2 agent/builder/issue-5-x risk:high "$(verdict "$head" 2 1 OWNER)")" \
+  "$(pr 3 agent/builder/issue-5-x risk:high)" \
+  "$(pr 4 agent/builder/issue-5-x risk:high "$(verdict "$old" 3 0 OWNER)")" \
+  "$(pr 5 agent/builder/issue-5-x risk:medium)" \
+  "$(pr 6 feature/hand-made risk:high)" \
+  "$(pr 7 agent/fixer/issue-5-x risk:high)"
+[[ "$(wc -l <"$GH_STUB_DIR/api-bodies.jsonl")" -eq 7 ]] || fail "one check run per pull request wanted"
+[[ "$(sort -u "$GH_STUB_DIR/api-endpoints.txt")" == "repos/example/recadia/check-runs" ]] || fail "wrong endpoint: $(sort -u "$GH_STUB_DIR/api-endpoints.txt")"
+expect 1 success '^PASS 3, FAIL 0, NOT-EVIDENCE 0$' "a verdict on the head commit, no FAIL"
+expect 2 neutral '^PASS 2, FAIL 1, NOT-EVIDENCE 0$' "a verdict with a FAIL"
+expect 3 neutral '^No auditor verdict for 1234567$' "no verdict"
+jq -r .output.summary <<<"$(nth 3)" | grep -q 'make agent AGENT=auditor PR=3' || fail "the summary does not say how to get a verdict"
+expect 4 neutral '^No auditor verdict for 1234567$' "a verdict on an older commit counts as missing"
+expect 5 skipped '^Not applicable$' "risk:medium"
+expect 6 skipped '^Not applicable$' "a person's branch"
+expect 7 skipped '^Not applicable$' "the fix agent's branch"
 
 echo
-echo "4) a verdict on an older commit counts as missing:"
-pr agent/builder/issue-5-x risk:high "$(verdict "$old" 3 0 OWNER)" | run
-expect missing "older commit"
-echo "  ok: $(grep '^audit:' <<<"$out" | cut -c1-100)"
+echo "2) no state ever blocks: every conclusion is success, neutral or skipped:"
+jq -r .conclusion "$GH_STUB_DIR/api-bodies.jsonl" | sort -u | grep -Ev '^(success|neutral|skipped)$' && fail "a conclusion that can block" || true
+echo "  ok: conclusions published: $(jq -r .conclusion "$GH_STUB_DIR/api-bodies.jsonl" | sort -u | paste -sd' ' -)"
 
 echo
-echo "5) a forged verdict (a perfect one by someone who cannot write to the repository) is ignored:"
+echo "3) a forged verdict (a perfect one by someone who cannot write to the repository) is ignored:"
 for who in NONE CONTRIBUTOR FIRST_TIME_CONTRIBUTOR; do
-  pr agent/builder/issue-5-x risk:high "$(verdict "$head" 9 0 "$who")" | run
-  expect missing "forged by $who"
+  publish "$(pr 8 agent/builder/issue-5-x risk:high "$(verdict "$head" 9 0 "$who")")"
+  expect 1 neutral '^No auditor verdict for ' "forged by $who"
 done
-echo "  ok: NONE, CONTRIBUTOR and FIRST_TIME_CONTRIBUTOR comments give: missing"
-pr agent/builder/issue-5-x risk:high "$(verdict "$head" 3 0 MEMBER)" "$(verdict "$head" 9 0 NONE)" | run
-expect pass "a forged comment next to a real one"
-echo "  ok: next to a real verdict, a forged one changes nothing"
-pr agent/builder/issue-5-x risk:high "$(verdict "$head" 3 0 NONE)" "$(verdict "$head" 0 2 COLLABORATOR)" | run
-expect fail "a forged pass must not hide a real FAIL"
-echo "  ok: a forged PASS does not hide a collaborator's FAIL"
+publish "$(pr 9 agent/builder/issue-5-x risk:high "$(verdict "$head" 3 0 MEMBER)" "$(verdict "$head" 9 0 NONE)")"
+expect 1 success '^PASS 3, FAIL 0' "a forged comment next to a real verdict changes nothing"
+publish "$(pr 10 agent/builder/issue-5-x risk:high "$(verdict "$head" 3 0 NONE)" "$(verdict "$head" 0 2 COLLABORATOR)")"
+expect 1 neutral '^PASS 0, FAIL 2' "a forged PASS does not hide a collaborator's FAIL"
 
 echo
-echo "6) it does not apply to a pull request that is not risk:high, not from an agent, or from the fix agent:"
-pr agent/builder/issue-5-x risk:medium | run
-expect na "risk:medium"
-pr feature/hand-made risk:high | run
-expect na "human branch"
-pr agent/fixer/issue-5-x risk:high | run
-expect na "fixer branch"
-! warned || fail "a pull request out of scope warned"
-echo "  ok: risk:medium, a human's branch and the fixer's branch: n/a, no warning"
+echo "4) the counts are read only from a line that is exactly the count line (not from text quoted in a reason):"
+publish "$(pr 11 agent/builder/issue-5-x risk:high "$(verdict "$head" 1 1 MEMBER 'PASS 9, FAIL 0, NOT-EVIDENCE 0. is what it said before')")"
+expect 1 neutral '^PASS 1, FAIL 1, NOT-EVIDENCE 0$' "a count line quoted in a reason"
+# And a comment with the head line but no count line is not a verdict.
+publish "$(pr 12 agent/builder/issue-5-x risk:high "{\"authorAssociation\": \"MEMBER\", \"body\": $(jq -Rn --arg h "$(audit_head_line x "${head:0:7}")" '$h + "\n\nno counts here"')}")"
+expect 1 neutral '^No auditor verdict' "a head line without counts"
+echo "  ok"

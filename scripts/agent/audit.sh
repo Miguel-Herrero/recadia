@@ -192,15 +192,15 @@ if [[ "$outcome" == verdict ]]; then
     exit 0
   fi
   {
-    printf '**Evidence audit** `%s` of the head commit `%s`\n\n' "$run_id" "${audited_sha:0:7}"
+    printf '%s\n\n' "$(audit_head_line "$run_id" "${audited_sha:0:7}")"
     printf 'The auditor re-ran the evidence of #%s from the issue and the diff alone, without the description or the comments of this pull request. It is advice: it blocks nothing.\n\n' "$issue"
     printf '| # | Criterion | Verdict | Evidence | Reason |\n|---|---|---|---|---|\n'
     while IFS=$'\t' read -r n verdict ids why; do
       text="$(sed -n "${n}p" <<<"$criteria" | tr '|' '/')"
       printf '| %s | %s | **%s** | %s | %s |\n' "$n" "$text" "$verdict" "$ids" "$why"
     done < <(sort -n "$verdicts")
-    printf '\nPASS %s, FAIL %s, NOT-EVIDENCE %s.\n\n' "$(cut -f2 "$verdicts" | grep -c '^PASS$' || true)" \
-      "$(cut -f2 "$verdicts" | grep -c '^FAIL$' || true)" "$(cut -f2 "$verdicts" | grep -c '^NOT-EVIDENCE$' || true)"
+    printf '\n%s\n\n' "$(audit_counts_line "$(cut -f2 "$verdicts" | grep -c '^PASS$' || true)" \
+      "$(cut -f2 "$verdicts" | grep -c '^FAIL$' || true)" "$(cut -f2 "$verdicts" | grep -c '^NOT-EVIDENCE$' || true)")"
     printf '%s\n' "$run_table"
   } >"$run_dir/comment.md"
   gh pr comment "$pr_url" --body-file "$run_dir/comment.md" >/dev/null

@@ -119,7 +119,7 @@ agent: $(BIN)/agentcontract ## Run an agent: make agent ISSUE=<n> [PR=<n>] [BASE
 		PR="$(PR)" BASE="$(BASE)" AGENT="$(AGENT)" RUNNER="$(RUNNER)" MODEL="$(MODEL)" scripts/agent/run.sh "$(ISSUE)"; \
 	fi
 
-audit-pending: ## Audit every open risk:high pull request from an agent that has no auditor verdict for its head commit: make audit-pending [LIST=1 to only list them]
+audit-pending: $(BIN)/agentcontract ##Audit every open risk:high pull request from an agent that has no auditor verdict for its head commit: make audit-pending [LIST=1 to only list them]
 	@scripts/agent/audit-pending.sh $(if $(LIST),--list)
 
 triage: $(BIN)/agentcontract ## Run the triage agent on a firing alert (opens or updates an incident issue): make triage ALERT=<name> [TARGET=job=<job>,city=<city>] [RUNNER=claude-code] [MODEL=<id>]

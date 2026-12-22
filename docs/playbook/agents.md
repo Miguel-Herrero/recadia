@@ -87,14 +87,16 @@ the builder, and runs against the lite profile, not an ephemeral environment.
 **Before a high-risk merge.** A `risk:high` pull request from a builder's branch (`agent/builder/…`) is
 audited, on a laptop, before it is merged: the author of the change must not be its only checker.
 
-- **See where you stand.** The CI check `audit-check` (`.github/workflows/audit-check.yml`) says whether
-  there is a verdict for the pull request's *current* head commit, and what it found. It only warns: a
-  missing verdict or a FAIL is a warning annotation and a line in the job summary, and the check passes.
-  A verdict on an older commit counts as missing, so every push needs a new audit. Only a verdict comment by
-  someone who can write to the repository (OWNER, MEMBER or COLLABORATOR) counts; the repository is public and
-  anyone can type the same words. After posting a verdict, re-run the check to refresh it. The check does not
-  apply to other tiers, to a person's branch or to the fix agent's pull requests (they have no acceptance
-  criteria to audit).
+- **See where you stand.** The check `auditor-verdict` (published by `.github/workflows/audit-check.yml`
+  on the head commit) says whether there is a verdict for the pull request's *current* head commit, and what
+  it found: its title is `PASS 4, FAIL 1, NOT-EVIDENCE 0` or `No auditor verdict for <sha>`. It only warns:
+  the conclusion is success (a verdict, no FAIL), neutral (no verdict, or a FAIL) or skipped (it does not
+  apply), never a failure, so it blocks nothing. A verdict on an older commit counts as missing, so every
+  push needs a new audit. Only a verdict comment by someone who can write to the repository (OWNER, MEMBER
+  or COLLABORATOR) counts; the repository is public and anyone can type the same words. It refreshes by
+  itself after the risk label is applied, when a verdict comment is posted, edited or deleted, and when a
+  pull request is reopened or marked ready. It does not apply to other tiers, to a person's branch or to the
+  fix agent's pull requests (they have no acceptance criteria to audit).
 - **Audit what needs it.** `make audit-pending` runs the auditor on every open pull request the check would
   report as missing (`make audit-pending LIST=1` only lists them). One that stops does not stop the rest.
 - **A FAIL.** Do not merge on it unread. Open the verdict, and for each FAIL either send the pull request back
@@ -102,9 +104,10 @@ audited, on a laptop, before it is merged: the author of the change must not be 
   so in a comment and merge on your own judgment. A NOT-EVIDENCE means the criterion's command proves nothing:
   fix the evidence. After any new commit, audit again. The check never blocks; the decision is the reviewer's.
 
-Known limits: the check reads the risk label, which CI applies a little after the pull request opens, so the
-first run may say "not applicable" until a push or a re-run; a verdict posted later does not refresh the check
-by itself.
+Known limit: the workflow runs from the default branch only, so it has not run on GitHub before its merge.
+The first `risk:high` builder pull request after the merge is its first real run: check there that
+`auditor-verdict` appears on the head commit and changes after a verdict comment. It covers the open pull
+requests listed by `gh pr list` (the latest 100).
 
 The kill switch works as for the builder (`AGENT_AUDITOR_ENABLED`). Its evals are in
 `agents/auditor/evals/` (its README says what each case is);

@@ -29,6 +29,10 @@ case "$1 $2" in
       baseRefName: "main", closingIssuesReferences: (if $ENV.GH_STUB_PR_ISSUE == "none" then [] else [{number: ($ENV.GH_STUB_PR_ISSUE // "105" | tonumber)}] end),
       comments: [{author: {login: "reviewer"}, body: "Please also cover the empty case."},
                  {author: {login: "runner"}, body: "**Agent run** `x`"}]}' ;;
+  "api repos/"*)
+    # Keeps the JSON body (--input -) of each call, one compact line each, and the endpoint.
+    echo "$2" >>"$GH_STUB_DIR/api-endpoints.txt"
+    jq -c . >>"$GH_STUB_DIR/api-bodies.jsonl" ;;
   "run list") echo "${GH_STUB_FAILED_RUN:-}" ;;
   "run view") printf 'dashboard\tCheck\t2026-01-01T00:00:00Z   Oldest unpublished outbox entry: 0 series (no series)\ndashboard\tCheck\t2026-01-01T00:00:01Z FAIL: m0-dashboard-provisioned (exit 1)\n' ;;
   "pr edit") cp "$(body_file "$@")" "$GH_STUB_DIR/pr-edit-body.md" ;;

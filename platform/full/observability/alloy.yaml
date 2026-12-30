@@ -42,7 +42,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: alloy
-          image: grafana/alloy:v1.12.0
+          image: grafana/alloy:v1.23.0
           args:
             - run
             - --storage.path=/tmp/alloy

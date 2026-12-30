@@ -55,7 +55,7 @@ services:
 
   # S3-compatible object storage. MinIO no longer publishes community images.
   s3:
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -118,7 +118,7 @@ services:
   # Routes the alerts of the lite Prometheus: an email in Mailpit per problem, and the firing alerts as
   # JSON at /api/v2/alerts (what a triage agent reads). Loopback only; the API has no login.
   alertmanager:
-    image: prom/alertmanager:v0.28.1
+    image: prom/alertmanager:v0.35.1
     command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager", "--web.listen-address=:9093"]
     ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
     volumes:
@@ -313,7 +313,7 @@ services:
   # mounts it, it publishes no port, and no agent is given access to it.
   log-shipper:
     profiles: [services]
-    image: grafana/alloy:v1.12.0
+    image: grafana/alloy:v1.23.0
     command: ["run", "--storage.path=/var/lib/alloy/data", "--server.http.listen-addr=127.0.0.1:12345", "/etc/alloy/config.alloy"]
     user: root
     volumes:
@@ -335,7 +335,7 @@ services:
   # on the loopback only. The token reaches it through the environment of `make up`, never a file in git.
   obs-mcp:
     profiles: [services]
-    image: grafana/mcp-grafana:0.14.0
+    image: grafana/mcp-grafana:0.17.2
     entrypoint:
       - /bin/bash
       - -c

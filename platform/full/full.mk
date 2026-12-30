@@ -2,11 +2,11 @@
 # `make up PROFILE=full` and `make down PROFILE=full` are the entry points; the rest help to look around.
 
 # renovate: datasource=go depName=github.com/k3d-io/k3d/v5
-K3D_VERSION := v5.8.3
+K3D_VERSION := v5.9.0
 K3D := $(BIN)/k3d-$(K3D_VERSION)
 # The Kubernetes the cluster runs: k3s, pinned like everything else.
 # renovate: datasource=docker depName=rancher/k3s
-K3S_VERSION := v1.34.3-k3s1
+K3S_VERSION := v1.37.4-k3s1
 FULL_CLUSTER ?= recadia-full
 
 .PHONY: up-full down-full full-check full-ps full-load full-memory

@@ -39,7 +39,7 @@ spec:
             limits: {memory: 128Mi}
       containers:
         - name: atlas
-          image: arigaio/atlas:1.4.0-community
+          image: arigaio/atlas:1.4.8-community
           args:
             - migrate
             - apply
